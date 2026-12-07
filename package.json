@@ -3,7 +3,8 @@
   "version": "1.2.1",
   "private": true,
   "scripts": {
-    "start": "meteor run"
+    "start": "meteor run",
+    "test:server": "node scripts/test-server.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^8.1.2",
