@@ -5,7 +5,7 @@ import { Random } from 'meteor/random'
 import Projects from '../../projects/projects.js'
 import Tasks from '../../tasks/tasks.js'
 import Timecards from '../timecards.js'
-import { insertTimeCardMethod, upsertTimecard } from './methods.js'
+import { bulkInsertTimecards, insertTimeCardMethod, upsertTimecard } from './methods.js'
 
 describe('Timecards (server)', function () {
   const date = new Date('2026-02-10T00:00:00.000Z')
@@ -60,6 +60,33 @@ describe('Timecards (server)', function () {
     await assert.rejects(
       async () => insertTimeCardMethod._execute({ userId }, {
         projectId, task, date, hours: '1.5', user: userId,
+      }),
+      (error) => error instanceof Match.Error,
+    )
+    assert.equal(await Timecards.find({ userId }).countAsync(), 0)
+    assert.equal(await Tasks.find({ userId }).countAsync(), 0)
+  })
+
+  it('consolidates multiple entries for the same day and task into the supplied total', async function () {
+    await Timecards.insertAsync({ ...key, hours: 1.25 })
+    await Timecards.insertAsync({ ...key, hours: 2 })
+    const differentTask = await Timecards.insertAsync({ ...key, task: 'Different task', hours: 4 })
+
+    await upsertTimecard(projectId, task, date, 3.25, userId)
+
+    const entries = await Timecards.find(key).fetchAsync()
+    assert.equal(entries.length, 1)
+    assert.equal(entries[0].hours, 3.25)
+    assert.equal((await Timecards.findOneAsync(differentTask)).hours, 4)
+  })
+
+  it('rejects a bulk import with a malformed row before inserting any timecards', async function () {
+    await assert.rejects(
+      async () => bulkInsertTimecards._execute({ userId }, {
+        timecards: [
+          { projectId, task, date, hours: 1.5 },
+          { projectId, task: 'Invalid input', date, hours: '2' },
+        ],
       }),
       (error) => error instanceof Match.Error,
     )
