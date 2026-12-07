@@ -62,6 +62,11 @@
     "eslint-plugin-meteor": "^7.3.0",
     "globals": "^17.14.0",
     "ignore-loader": "^0.1.2",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
+    "istanbul-lib-report": "3.0.1",
+    "istanbul-reports": "3.2.0",
+    "nock": "14.0.10",
     "sass": "^1.108.2",
     "sass-loader": "^17.1.0"
   },

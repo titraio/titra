@@ -1,0 +1,50 @@
+name: Server tests and coverage
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TITRA_SERVER_API_MIN_LINES: '90'
+      TZ: UTC
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Meteor release
+        shell: bash
+        run: |
+          release=$(cut -d@ -f2 < .meteor/release)
+          [[ "$release" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          curl -fsSL --retry 3 "https://install.meteor.com/?release=$release" -o "$RUNNER_TEMP/install-meteor.sh"
+          bash "$RUNNER_TEMP/install-meteor.sh"
+          echo "$HOME/.meteor" >> "$GITHUB_PATH"
+
+      - name: Install locked dependencies
+        run: meteor npm ci
+
+      - name: Run server tests and enforce 90% line coverage
+        run: meteor npm run test:server -- --coverage
+
+      - name: Save server coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-api-coverage
+          path: coverage/server/
+          if-no-files-found: ignore
+          retention-days: 14

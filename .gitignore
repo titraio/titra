@@ -12,3 +12,5 @@ _build
 # Meteor Modern-Tools build context directories
 */build-assets*
 */build-chunks*
+
+/coverage/

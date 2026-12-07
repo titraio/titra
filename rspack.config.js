@@ -5,6 +5,7 @@ const path = require('path')
  * Rspack configuration for Meteor projects.
  */
 module.exports = defineConfig((Meteor) => ({
+  ...(Meteor.isServer && Meteor.isTest ? { externals: { nock: 'commonjs nock' } } : {}),
   resolve: {
     // make sure rspack resolves the extensions we use and skip .d.ts
     extensions: ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.json', '.css', '.scss', '.sass'],
@@ -16,6 +17,11 @@ module.exports = defineConfig((Meteor) => ({
   },
   module: {
     rules: [
+      ...(Meteor.isServer && Meteor.isTest && process.env.TITRA_COVERAGE_RAW ? [{
+        test: resource => require('./scripts/coverage-scope.cjs').isServerApiSource(path.relative(__dirname, resource)),
+        enforce: 'pre',
+        use: [path.resolve(__dirname, 'scripts/coverage-loader.cjs')],
+      }] : []),
       // ignore TypeScript declaration files (but only outside of node_modules we want to check)
       {
         test: /\.d\.ts$/,
