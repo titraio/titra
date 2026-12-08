@@ -118,6 +118,41 @@ describe('Meteor publications (server)', function () {
     assert.ok(sub.messages.some(x => x[0] === 'changed' && x[3].totalRevenue === 300))
   })
 
+  it('keeps hours and revenue accurate when an existing booking is moved, edited and deleted', async function () {
+    await insert(Globalsettings, { name: 'allowIndividualTaskRates', value: true })
+    await Projects.updateAsync(project, { $set: { rates: { [other]: 70 } } })
+    const now = dayjs.utc()
+    const timecard = await insert(Timecards, {
+      projectId: project, userId: other, date: now.startOf('month').toDate(), hours: 2, taskRate: 45,
+    })
+    const sub = await publish('projectStats', owner, project)
+    const snapshot = () => {
+      const row = sub.messages.at(-1)[3]
+      return [row.totalHours, row.totalRevenue, row.currentMonthHours, row.previousMonthHours]
+    }
+    assert.deepEqual(snapshot(), [2, 90, 2, 0])
+    await Timecards.updateAsync(timecard, {
+      $set: { hours: 3, date: now.subtract(1, 'month').startOf('month').toDate() },
+      $unset: { taskRate: '' },
+    })
+    await until(() => sub.messages.length === 2)
+    assert.deepEqual(snapshot(), [3, 210, 0, 3])
+    await Timecards.removeAsync(timecard)
+    await until(() => sub.messages.length === 3)
+    assert.deepEqual(snapshot(), [0, 0, 0, 0])
+  })
+
+  it('updates lifetime totals even when an edited booking is outside the three monthly columns', async function () {
+    const date = dayjs.utc().subtract(6, 'months').startOf('month').toDate()
+    const old = await insert(Timecards, { projectId: project, userId: owner, hours: 2, date })
+    const sub = await publish('projectStats', owner, project)
+    assert.equal(sub.messages[0][3].totalHours, 2)
+    await Timecards.updateAsync(old, { $set: { hours: 4 } })
+    await until(() => sub.messages.length > 1)
+    const { totalHours, totalRevenue, currentMonthHours } = sub.messages.at(-1)[3]
+    assert.deepEqual([totalHours, totalRevenue, currentMonthHours], [4, 400, 0])
+  })
+
   it('publishes period timecards by date, member and visible non-archived projects', async function () {
     const timecard = (projectId, userId, date = day) => ({ projectId, userId, date, hours: 2 })
     const userEntry = await insert(Timecards, timecard(project, owner))
