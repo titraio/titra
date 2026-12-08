@@ -123,4 +123,16 @@ describe('User accounts and preferences (server)', function () {
     await assert.rejects(() => getUserVerificationUrl._execute(caller), { error: 'no-webhook-configured' })
     await assert.rejects(() => getUserVerificationUrl._execute(other), { error: 'verification-not-required' })
   })
+
+  it('assigns the default verification interface to a pending legacy user and detects configuration errors', async function () {
+    await Meteor.users.updateAsync(caller.userId, { $set: { actionVerification: { required: true } } })
+    webhook = await WebhookVerification.insertAsync({ active: true })
+    await assert.rejects(() => getUserVerificationUrl._execute(caller), { error: 'service-url-not-configured' })
+    assert.equal((await Meteor.users.findOneAsync(caller.userId)).actionVerification.webhookInterfaceId, webhook)
+    await WebhookVerification.updateAsync(webhook, { $set: { serviceUrl: 'https://verification.example.invalid/' } })
+    const url = new URL(await getUserVerificationUrl._execute(caller))
+    assert.equal(url.searchParams.get('client_reference_id'), caller.userId)
+    await WebhookVerification.updateAsync(webhook, { $set: { active: false } })
+    await assert.rejects(() => getUserVerificationUrl._execute(caller), { error: 'webhook-not-found' })
+  })
 })

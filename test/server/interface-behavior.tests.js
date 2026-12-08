@@ -96,4 +96,28 @@ describe('Integration configuration and local processing (server)', function () 
     await webhookverificationremove._execute(admin, { _id })
     assert.deepEqual(await getWebhookVerification._execute(member), [])
   })
+
+  it('reports the default type even for users without an outstanding verification', async function () {
+    const _id = await WebhookVerification.insertAsync({
+      name, active: true, verificationType: 'Fixture default',
+    })
+    assert.equal(await getDefaultVerificationType._execute(member), 'Fixture default')
+    await WebhookVerification.updateAsync(_id, { $set: { active: false } })
+    assert.equal(await getDefaultVerificationType._execute(member), '')
+  })
+  it('handles a configured verification sender and reports unusable integration output', async function () {
+    const _id = await WebhookVerification.insertAsync({
+      name, active: true, allowedDomains: '*.example.invalid',
+      processData: 'return { action: "complete", userId: this.webhookData.userId }',
+    })
+    const args = { _id, senderDomain: 'verify.example.invalid', webhookData: { userId: member.userId } }
+    const result = await processWebhookVerification._execute({}, args)
+    assert.equal(result.action, 'complete')
+    assert.equal(result.userId, member.userId)
+
+    await WebhookVerification.updateAsync(_id, { $set: { processData: 'return null' } })
+    await assert.rejects(() => processWebhookVerification._execute({}, args), /must return an object/)
+    await WebhookVerification.updateAsync(_id, { $set: { active: false } })
+    await assert.rejects(() => processWebhookVerification._execute({}, args), /not found or inactive/)
+  })
 })

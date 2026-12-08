@@ -60,4 +60,13 @@ describe('Site settings (server)', function () {
     assert.equal(setting.clientId, 'fixture-oidc')
     assert.equal(setting.secret, undefined)
   })
+
+  it('keeps the existing OIDC secret when an admin updates only the client ID', async function () {
+    const configs = ServiceConfiguration.configurations
+    await configs.insertAsync({ service: 'oidc', clientId: 'old-fixture', secret: 'fixture-only' })
+    await updateOidcSettings._execute(admin, { configuration: { clientId: 'new-fixture' } })
+    const saved = await configs.findOneAsync({ service: 'oidc' })
+    assert.equal(saved.clientId, 'new-fixture')
+    assert.equal(saved.secret, 'fixture-only')
+  })
 })

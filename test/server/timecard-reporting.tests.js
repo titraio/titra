@@ -146,6 +146,10 @@ describe('Time entry reporting and export (server)', function () {
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
       payload = { path: req.url, body: JSON.parse(Buffer.concat(chunks).toString()) }
+      if (responseStatus === null) {
+        res.destroy()
+        return
+      }
       res.writeHead(responseStatus)
       res.end()
     })
@@ -159,6 +163,9 @@ describe('Time entry reporting and export (server)', function () {
       const args = { projectId, timePeriod: 'custom', userId, customer: 'all', dates: { startDate, endDate } }
       await call(sendToSiwapp, args)
       assert.equal((await Timecards.findOneAsync(first)).state, undefined)
+      responseStatus = null
+      await assert.rejects(() => call(sendToSiwapp, args), /fetch failed|socket/i)
+      assert.equal((await Timecards.findOneAsync(first)).state, undefined)
       responseStatus = 201
       assert.equal(await call(sendToSiwapp, args), 'notifications.siwapp_success')
       assert.equal(payload.path, '/api/v1/invoices')
@@ -167,6 +174,30 @@ describe('Time entry reporting and export (server)', function () {
       assert.equal((await Timecards.findOneAsync(first)).state, 'billed')
     } finally {
       await new Promise(resolve => server.close(resolve))
+    }
+  })
+
+  it('leaves time unbilled when Siwapp is not configured', async function () {
+    const id = await Timecards.insertAsync(card())
+    await assert.rejects(() => call(sendToSiwapp, {
+      projectId, timePeriod: 'custom', userId, customer: 'all', dates: { startDate, endDate },
+    }))
+    assert.equal((await Timecards.findOneAsync(id)).state, undefined)
+  })
+
+  it('moves a teammate’s booking between two projects managed by the caller', async function () {
+    await Projects.updateAsync(projectId, { $set: { team: [colleagueId] } })
+    const destination = await Projects.insertAsync({ userId, name: 'Destination', team: [colleagueId] })
+    try {
+      const entry = await Timecards.insertAsync(card({ userId: colleagueId }))
+      await call(updateTimeCard, {
+        _id: entry, projectId: destination, task: 'Review', date: startDate, hours: 2, user: 'Colleague',
+      })
+      const moved = await Timecards.findOneAsync(entry)
+      assert.deepEqual([moved.projectId, moved.userId, moved.hours], [destination, colleagueId, 2])
+    } finally {
+      await Timecards.removeAsync({ projectId: destination })
+      await Projects.removeAsync(destination)
     }
   })
 })

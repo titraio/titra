@@ -40,12 +40,20 @@ describe('Google Workspace time suggestions (server, mocked HTTP)', function () 
     const mail = nock('https://www.googleapis.com', { reqheaders: { authorization: 'Bearer fixture-only' } })
       .get('/gmail/v1/users/me/messages')
       .query({ q: `in:sent after:${+startDate / 1000} before:${+endDate / 1000}` })
-      .reply(200, { messages: [{ id: 'fixture' }] })
+      .reply(200, { messages: [{ id: 'fixture' }, { id: 'no-headers' }] })
       .get('/gmail/v1/users/me/messages/fixture')
       .query({ format: 'metadata' })
       .reply(200, {
         snippet: 'Summary of design review', internalDate: String(+startDate + 43200000), sizeEstimate: 512,
-        payload: { headers: [{ name: 'Subject', value: 'Design' }, { name: 'To', value: 'a@example.invalid' }] },
+        payload: { headers: [
+          { name: 'Subject', value: 'Design' }, { name: 'To', value: 'a@example.invalid' },
+          { name: 'CC', value: ', b@example.invalid' },
+        ] },
+      })
+      .get('/gmail/v1/users/me/messages/no-headers')
+      .query({ format: 'metadata' })
+      .reply(200, {
+        internalDate: String(+startDate + 43200000), sizeEstimate: 256,
       })
     const result = await suggestions()
     calendar.done()
@@ -54,6 +62,7 @@ describe('Google Workspace time suggestions (server, mocked HTTP)', function () 
     assert.equal(result.returnEvents[0].duration, 1.5)
     assert.equal(result.returnMessages[0].subject, 'Design')
     assert.equal(result.returnMessages[0].duration, 0.25)
-    assert.equal(result.returnMessages[0].recipients, 'a@example.invalid')
+    assert.equal(result.returnMessages[0].recipients, 'a@example.invalid, b@example.invalid')
+    assert.deepEqual(result.returnMessages[1], { date: '2026-02-10', sizeEstimate: 256, recipients: '' })
   })
 })

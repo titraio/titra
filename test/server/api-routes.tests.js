@@ -215,4 +215,14 @@ describe('Project and time entry HTTP API (server)', function () {
       await Globalsettings.removeAsync(settingId)
     }
   })
+
+  it('returns an error without writing data for a JSON null create request', async function () {
+    for (const path of ['/timeentry/create/', '/project/task/create/']) {
+      const result = await request(path, { body: null })
+      assert.equal(result.status, 500, path)
+      assert.match(result.message, /Missing mandatory parameters/, path)
+    }
+    assert.equal(await Timecards.find({ projectId: ownProject }).countAsync(), 0)
+    assert.equal(await Tasks.find({ projectId: ownProject }).countAsync(), 0)
+  })
 })

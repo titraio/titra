@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
+import { MongoInternals } from 'meteor/mongo'
 import { asUser } from './imports/method-context.js'
 import { getStatistics } from '../../imports/api/statistics/methods.js'
 import {
@@ -59,5 +60,28 @@ describe('System metadata and reference data (server)', function () {
     }
     const customers = await call(getAllCustomers, member)
     assert.deepEqual(customers.map(x => x._id).sort(), ['Visible A', 'Visible B'])
+  })
+
+  it('falls back to Mongo build info and reports unknown data when neither command is available', async function () {
+    const { mongo } = MongoInternals.defaultRemoteCollectionDriver()
+    const originalCommand = mongo.db.command
+    let hasBuildInfo = true
+    mongo.db.command = function (command, ...args) {
+      if (command.serverStatus) throw new Error('server status unavailable')
+      if (command.buildinfo && hasBuildInfo) return Promise.resolve({ version: '7.0.26' })
+      if (command.buildinfo) throw new Error('build info unavailable')
+      return originalCommand.call(this, command, ...args)
+    }
+    try {
+      const fallback = await call(getStatistics, admin)
+      assert.equal(fallback.mongo.mongoVersion, '7.0.26')
+      assert.equal(fallback.mongo.mongoStorageEngine, 'unknown')
+      hasBuildInfo = false
+      const unavailable = await call(getStatistics, admin)
+      assert.equal(unavailable.mongo.mongoVersion, 'unknown')
+      assert.equal(unavailable.mongo.mongoStorageEngine, 'unknown')
+    } finally {
+      mongo.db.command = originalCommand
+    }
   })
 })

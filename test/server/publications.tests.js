@@ -150,6 +150,8 @@ describe('Meteor publications (server)', function () {
     assert.equal(count.messages[0][3].count, 2)
     await Timecards.removeAsync(one)
     await until(() => count.messages.some(x => x[0] === 'changed' && x[3].count === 1))
+    await insert(Timecards, { projectId: project, userId: owner, hours: 3, date: day, task: 'Review final' })
+    await until(() => count.messages.some(x => x[0] === 'changed' && x[3].count === 2))
   })
 
   it('publishes the users who booked time without inactive profiles', async function () {
@@ -308,5 +310,57 @@ describe('Meteor publications (server)', function () {
     await until(() => sub.messages.some(x => x[0] === 'added' && x[2] === other))
     await Timecards.removeAsync(first)
     await until(() => sub.messages.some(x => x[0] === 'removed' && x[2] === owner))
+  })
+
+  it('deduplicates customers across all visible projects', async function () {
+    await insert(Projects, { userId: other, team: [owner], customer: 'Client A' })
+    await insert(Projects, { userId: other, public: true, customer: 'Client C' })
+    await insert(Projects, { userId: owner })
+    const result = await publish('projectCustomers', owner, { projectId: 'all' })
+    assert.equal(result.ready, true)
+    assert.deepEqual(result.messages.map(x => x[3].name).sort(), ['Client A', 'Client C'])
+  })
+
+  it('calculates task-rate revenue and falls back to member and project rates', async function () {
+    await insert(Globalsettings, { name: 'allowIndividualTaskRates', value: true })
+    await Projects.updateAsync(project, { $set: { rates: { [other]: 70 } } })
+    for (const [monthsAgo, userId, hours, taskRate] of [
+      [0, owner, 2, 45], [1, other, 3, undefined], [2, owner, 1, undefined],
+    ]) {
+      const date = dayjs.utc().subtract(monthsAgo, 'months').startOf('month').toDate()
+      await insert(Timecards, { projectId: project, userId, date, hours, ...(taskRate ? { taskRate } : {}) })
+    }
+    const sub = await publish('projectStats', owner, project)
+    const { totalHours, totalRevenue, currentMonthHours, previousMonthHours, beforePreviousMonthHours } = sub.messages[0][3]
+    assert.deepEqual([totalHours, totalRevenue, currentMonthHours, previousMonthHours, beforePreviousMonthHours],
+      [6, 400, 2, 3, 1])
+  })
+
+  it('streams new bookings across all three reporting months using the member rate', async function () {
+    await Projects.updateAsync(project, { $set: { rates: { [other]: 70 } } })
+    const dateFor = monthsAgo => dayjs.utc().subtract(monthsAgo, 'months').startOf('month').toDate()
+    for (const monthsAgo of [0, 1, 2]) {
+      await insert(Timecards, { projectId: project, userId: owner, hours: 1, date: dateFor(monthsAgo) })
+    }
+    const sub = await publish('projectStats', owner, project)
+    for (const monthsAgo of [0, 1, 2]) {
+      await insert(Timecards, { projectId: project, userId: other, hours: 2, date: dateFor(monthsAgo) })
+      await until(() => sub.messages.length === monthsAgo + 2)
+    }
+    const { totalHours, totalRevenue, currentMonthHours, previousMonthHours, beforePreviousMonthHours } = sub.messages.at(-1)[3]
+    assert.deepEqual([totalHours, totalRevenue, currentMonthHours, previousMonthHours, beforePreviousMonthHours],
+      [9, 720, 3, 3, 3])
+  })
+
+  it('reports an empty resource list and resolves both a project and a selected project list', async function () {
+    const empty = await publish('projectUsers', owner, { projectId: 'all' })
+    assert.equal(empty.ready, true)
+    assert.deepEqual(empty.messages, [])
+    const extra = await insert(Projects, { userId: owner, name: 'Extra project' })
+    await insert(Timecards, { projectId: project, userId: owner, date: day, hours: 1 })
+    await insert(Timecards, { projectId: extra, userId: other, date: day, hours: 1 })
+    const names = state => state.messages.map(x => x[2]).sort()
+    assert.deepEqual(names(await publish('projectResources', owner, { projectId: project })), [owner])
+    assert.deepEqual(names(await publish('projectResources', owner, { projectId: [project, extra] })), [other, owner].sort())
   })
 })

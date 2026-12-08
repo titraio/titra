@@ -203,4 +203,17 @@ describe('Project administration and reporting (server)', function () {
     assert.deepEqual(specific, [{ _id: projectId, count: 3 }])
     assert.deepEqual(await getTopTasks._execute(caller, { projectId: 'all', includeNotBillableTime: false }), [{ _id: 'Review', count: 9 }])
   })
+
+  it('denies team administration to a regular project member', async function () {
+    const ctx = { userId: memberId }
+    const before = await Projects.findOneAsync(projectId)
+    await assert.rejects(() => addTeamMember._execute(ctx, { projectId, eMail: 'new@example.invalid' }), {
+      error: 'notifications.only_owner_can_add_team_members',
+    })
+    await assert.rejects(() => changeProjectRole._execute(ctx, { projectId, userId: memberId, administrator: true }), {
+      error: 'notifications.only_owner_can_remove_team_members',
+    })
+    const after = await Projects.findOneAsync(projectId)
+    assert.deepEqual([after.team, after.admins], [before.team, before.admins])
+  })
 })
