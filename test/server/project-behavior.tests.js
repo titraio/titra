@@ -2,17 +2,17 @@ import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
-import Notifications from '../../notifications/notifications.js'
+import Notifications from '../../imports/api/notifications/notifications.js'
 import { Random } from 'meteor/random'
-import Projects from '../projects.js'
-import CustomFields from '../../customfields/customfields.js'
-import Tasks from '../../tasks/tasks.js'
-import Timecards from '../../timecards/timecards.js'
+import Projects from '../../imports/api/projects/projects.js'
+import CustomFields from '../../imports/api/customfields/customfields.js'
+import Tasks from '../../imports/api/tasks/tasks.js'
+import Timecards from '../../imports/api/timecards/timecards.js'
 import {
   addTeamMember, archiveProject, changeProjectRole, createProject, deleteProject, getAllProjectStats,
   getProjectDistribution, getProjectUsers, getTopTasks, removeTeamMember, searchForProject,
   setDefaultTaskForProject, setRateForUser, updatePriority, updateProject,
-} from './methods.js'
+} from '../../imports/api/projects/server/methods.js'
 
 dayjs.extend(utc)
 

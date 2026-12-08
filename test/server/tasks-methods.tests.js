@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import Projects from '../../projects/projects.js'
-import Tasks from '../tasks.js'
-import { insertProjectTask, removeProjectTask, updateTask } from './methods.js'
+import Projects from '../../imports/api/projects/projects.js'
+import Tasks from '../../imports/api/tasks/tasks.js'
+import { insertProjectTask, removeProjectTask, updateTask } from '../../imports/api/tasks/server/methods.js'
 
 describe('Project tasks (server)', function () {
   const start = new Date('2026-02-10T00:00:00.000Z')

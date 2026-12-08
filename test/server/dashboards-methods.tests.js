@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import bcrypt from 'bcrypt'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import Projects from '../../projects/projects.js'
-import { Dashboards } from '../dashboards.js'
+import Projects from '../../imports/api/projects/projects.js'
+import { Dashboards } from '../../imports/api/dashboards/dashboards.js'
 import {
   addDashboard, checkDashboardSlug, removeDashboard, updateDashboard,
-} from './methods.js'
+} from '../../imports/api/dashboards/server/methods.js'
 
 describe('Shared dashboards (server)', function () {
   let owner

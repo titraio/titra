@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Match } from 'meteor/check'
 import { Random } from 'meteor/random'
-import Projects from '../../projects/projects.js'
-import Tasks from '../../tasks/tasks.js'
-import Timecards from '../timecards.js'
-import { bulkInsertTimecards, insertTimeCardMethod, upsertTimecard } from './methods.js'
+import Projects from '../../imports/api/projects/projects.js'
+import Tasks from '../../imports/api/tasks/tasks.js'
+import Timecards from '../../imports/api/timecards/timecards.js'
+import { bulkInsertTimecards, insertTimeCardMethod, upsertTimecard } from '../../imports/api/timecards/server/methods.js'
 
 describe('Timecards (server)', function () {
   const date = new Date('2026-02-10T00:00:00.000Z')

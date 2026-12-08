@@ -2,16 +2,16 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { Meteor } from 'meteor/meteor'
-import { asUser } from '../../../test-support/method-context.js'
-import { Globalsettings } from '../../globalsettings/globalsettings.js'
-import Projects from '../../projects/projects.js'
-import Tasks from '../../tasks/tasks.js'
-import Timecards from '../timecards.js'
+import { asUser } from './imports/method-context.js'
+import { Globalsettings } from '../../imports/api/globalsettings/globalsettings.js'
+import Projects from '../../imports/api/projects/projects.js'
+import Tasks from '../../imports/api/tasks/tasks.js'
+import Timecards from '../../imports/api/timecards/timecards.js'
 import {
   deleteTimeCardsForWeek, getDailyTimecards, getTotalHoursForPeriod, getWorkingHoursForPeriod,
   insertTimeCardMethod, sendToSiwapp, setTimeEntriesState, updateTimeCard, upsertWeek,
   userTimeCardsForPeriodByProjectByTaskMethod,
-} from './methods.js'
+} from '../../imports/api/timecards/server/methods.js'
 
 describe('Time entry reporting and export (server)', function () {
   const startDate = new Date('2026-02-01T00:00:00.000Z')

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import CustomFields from '../customfields.js'
-import { Globalsettings } from '../../globalsettings/globalsettings.js'
-import { addCustomField, removeCustomField, updateCustomField } from './methods.js'
+import CustomFields from '../../imports/api/customfields/customfields.js'
+import { Globalsettings } from '../../imports/api/globalsettings/globalsettings.js'
+import { addCustomField, removeCustomField, updateCustomField } from '../../imports/api/customfields/server/methods.js'
 
 describe('Custom field administration (server)', function () {
   let admin

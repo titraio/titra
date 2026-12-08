@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import Projects from '../imports/api/projects/projects.js'
-import Tasks from '../imports/api/tasks/tasks.js'
-import Timecards from '../imports/api/timecards/timecards.js'
-import { Globalsettings } from '../imports/api/globalsettings/globalsettings.js'
-import WebhookVerification from '../imports/api/webhookverification/webhookverification.js'
-import './APIroutes.js'
+import Projects from '../../imports/api/projects/projects.js'
+import Tasks from '../../imports/api/tasks/tasks.js'
+import Timecards from '../../imports/api/timecards/timecards.js'
+import { Globalsettings } from '../../imports/api/globalsettings/globalsettings.js'
+import WebhookVerification from '../../imports/api/webhookverification/webhookverification.js'
+import '../../server/APIroutes.js'
 
 describe('Project and time entry HTTP API (server)', function () {
   const base = 'http://127.0.0.1:3100'

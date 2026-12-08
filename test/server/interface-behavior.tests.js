@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import Projects from '../imports/api/projects/projects.js'
-import InboundInterfaces from '../imports/api/inboundinterfaces/inboundinterfaces.js'
-import OutboundInterfaces from '../imports/api/outboundinterfaces/outboundinterfaces.js'
-import WebhookVerification from '../imports/api/webhookverification/webhookverification.js'
+import Projects from '../../imports/api/projects/projects.js'
+import InboundInterfaces from '../../imports/api/inboundinterfaces/inboundinterfaces.js'
+import OutboundInterfaces from '../../imports/api/outboundinterfaces/outboundinterfaces.js'
+import WebhookVerification from '../../imports/api/webhookverification/webhookverification.js'
 import {
   getInboundInterfaces, getTasksFromInboundInterface,
   inboundinterfacesinsert, inboundinterfacesremove, inboundinterfacesupdate,
-} from '../imports/api/inboundinterfaces/server/methods.js'
+} from '../../imports/api/inboundinterfaces/server/methods.js'
 import {
   getOutboundInterfaces, outboundinterfacesinsert, outboundinterfacesremove,
   outboundinterfacesrun, outboundinterfacesupdate,
-} from '../imports/api/outboundinterfaces/server/methods.js'
+} from '../../imports/api/outboundinterfaces/server/methods.js'
 import {
   getDefaultVerificationType, getWebhookVerification, processWebhookVerification,
   webhookverificationinsert, webhookverificationremove, webhookverificationupdate,
-} from '../imports/api/webhookverification/server/methods.js'
+} from '../../imports/api/webhookverification/server/methods.js'
 
 describe('Integration configuration and local processing (server)', function () {
   let admin

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { ServiceConfiguration } from 'meteor/service-configuration'
-import { defaultSettings, Globalsettings } from '../globalsettings.js'
+import { defaultSettings, Globalsettings } from '../../imports/api/globalsettings/globalsettings.js'
 import {
   getGlobalsettingCategories, resetGlobalsetting, resetSettings, updateGlobalSettings, updateOidcSettings,
-} from './methods.js'
+} from '../../imports/api/globalsettings/server/methods.js'
 
 describe('Site settings (server)', function () {
   let admin

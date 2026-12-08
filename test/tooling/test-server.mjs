@@ -37,7 +37,7 @@ try {
   }
   process.exitCode = result.status ?? 1
   if (coverage && process.exitCode === 0) {
-    const report = spawnSync(process.execPath, ['scripts/coverage-report.mjs', rawCoverage], {
+    const report = spawnSync(process.execPath, ['test/tooling/coverage-report.mjs', rawCoverage], {
       stdio: 'inherit',
     })
     if (report.error) console.error(`Could not generate coverage report: ${report.error.message}`)

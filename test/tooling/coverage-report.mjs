@@ -10,8 +10,8 @@ const reports = require('istanbul-reports')
 
 const { roots, isServerApiSource } = require('./coverage-scope.cjs')
 
-const [raw, output = 'coverage/server'] = process.argv.slice(2)
-if (!raw) throw new Error('Usage: node scripts/coverage-report.mjs <raw.json> [report directory]')
+const [raw, output = 'test/coverage/server'] = process.argv.slice(2)
+if (!raw) throw new Error('Usage: node test/tooling/coverage-report.mjs <raw.json> [report directory]')
 const sources = globSync(roots).filter(isServerApiSource).sort()
 if (!sources.length) throw new Error('No server API source files found')
 const counts = JSON.parse(readFileSync(raw, 'utf8'))

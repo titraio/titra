@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
-import { asUser } from '../imports/test-support/method-context.js'
-import { getStatistics } from '../imports/api/statistics/methods.js'
+import { asUser } from './imports/method-context.js'
+import { getStatistics } from '../../imports/api/statistics/methods.js'
 import {
   getHolidayCountries, getHolidayRegions, getHolidayStates, getHolidays,
-} from '../imports/api/holidays/server/methods.js'
-import { getAllCustomers } from '../imports/api/customers/server/methods.js'
-import Projects from '../imports/api/projects/projects.js'
+} from '../../imports/api/holidays/server/methods.js'
+import { getAllCustomers } from '../../imports/api/customers/server/methods.js'
+import Projects from '../../imports/api/projects/projects.js'
 
 describe('System metadata and reference data (server)', function () {
   let member

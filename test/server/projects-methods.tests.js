@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import Projects from '../projects.js'
+import Projects from '../../imports/api/projects/projects.js'
 import {
   archiveProject, createProject, restoreProject, updateProject,
-} from './methods.js'
+} from '../../imports/api/projects/server/methods.js'
 
 describe('createProject (server)', function () {
   let userId

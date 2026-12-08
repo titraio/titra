@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
-import { Globalsettings } from '../../globalsettings/globalsettings.js'
-import WebhookVerification from '../../webhookverification/webhookverification.js'
+import { Globalsettings } from '../../imports/api/globalsettings/globalsettings.js'
+import WebhookVerification from '../../imports/api/webhookverification/webhookverification.js'
 import {
   adminCreateUser, adminDeleteUser, adminToggleUserAdmin, adminToggleUserState, adminUserStats,
   claimAdmin, getUserVerificationStatus, getUserVerificationUrl, resetUserSettings,
   setCustomPeriodDates, setTimer, updateProfile, updateSettings,
-} from './methods.js'
+} from '../../imports/api/users/server/methods.js'
 
 describe('User accounts and preferences (server)', function () {
   let caller

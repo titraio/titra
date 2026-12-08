@@ -13,4 +13,4 @@ _build
 */build-assets*
 */build-chunks*
 
-/coverage/
+/test/coverage/

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import nock from 'nock'
 import { Meteor } from 'meteor/meteor'
-import { asUser } from '../../../test-support/method-context.js'
-import { getGoogleWorkspaceData } from './methods.js'
+import { asUser } from './imports/method-context.js'
+import { getGoogleWorkspaceData } from '../../imports/api/timecards/server/methods.js'
 
 describe('Google Workspace time suggestions (server, mocked HTTP)', function () {
   const startDate = new Date('2026-02-10T00:00:00.000Z')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
-import { getBuffer, getJson, getText } from './bodyparser.js'
+import { getBuffer, getJson, getText } from '../../server/bodyparser.js'
 
 function request(body, headers = {}) {
   const stream = Readable.from([Buffer.from(body)])
