@@ -26,7 +26,7 @@ Meteor.publish('projectCustomers', async function projectCustomers({ projectId }
   } else if (projectId instanceof Array) {
     await Projects.find(
       {
-        _id: { _in: projectId },
+        _id: { $in: projectId },
         $or: [{ userId: this.userId }, { public: true }, { team: this.userId }],
       },
       { _id: 1 },

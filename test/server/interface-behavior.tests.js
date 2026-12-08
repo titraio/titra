@@ -56,6 +56,15 @@ describe('Integration configuration and local processing (server)', function () 
     assert.equal(await InboundInterfaces.findOneAsync(_id), undefined)
   })
 
+  it('returns an incoming integration’s task suggestions', async function () {
+    const _id = await InboundInterfaces.insertAsync({
+      name, active: true, processData: 'return [{ name: project.name + " review" }]',
+    })
+    const tasks = await getTasksFromInboundInterface._execute(member, { _id, projectId })
+    assert.ok(Array.isArray(tasks))
+    assert.deepEqual(Array.from(tasks, task => task.name), [name + ' review'])
+  })
+
   it('manages and runs an outbound script on local data without an external transport', async function () {
     const input = {
       name, description: 'Fixture', active: true, faIcon: 'test',

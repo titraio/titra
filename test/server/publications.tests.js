@@ -312,6 +312,17 @@ describe('Meteor publications (server)', function () {
     await until(() => sub.messages.some(x => x[0] === 'removed' && x[2] === owner))
   })
 
+  it('publishes the distinct customers for selected visible projects only', async function () {
+    const shared = await insert(Projects, { userId: other, team: [owner], customer: 'Client C' })
+    const duplicate = await insert(Projects, { userId: owner, customer: 'Client A' })
+    await insert(Projects, { userId: owner, customer: 'Unselected customer' })
+    const { ready, messages } = await publish('projectCustomers', owner, {
+      projectId: [project, shared, duplicate, hidden],
+    })
+    assert.equal(ready, true)
+    assert.deepEqual(messages.map(x => x[3].name).sort(), ['Client A', 'Client C'])
+  })
+
   it('deduplicates customers across all visible projects', async function () {
     await insert(Projects, { userId: other, team: [owner], customer: 'Client A' })
     await insert(Projects, { userId: other, public: true, customer: 'Client C' })
