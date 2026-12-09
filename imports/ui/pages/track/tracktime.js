@@ -47,11 +47,13 @@ Template.tracktime.onRendered(() => {
     if (!templateInstance.tinydatepicker
         && weekDaysMin.get()?.length > 0 && months.get()?.length > 0) {
       templateInstance.tinydatepicker = TinyDatePicker(templateInstance.$('.js-date')[0], {
+        // TinyDatePicker exchanges local calendar days. Convert to UTC only
+        // after reading the chosen day, not while formatting or parsing it.
         format(date) {
-          return date ? dayjs.utc(date).format(getGlobalSetting('dateformatVerbose')) : dayjs.utc().format(getGlobalSetting('dateformatVerbose'))
+          return dayjs(date || undefined).format(getGlobalSetting('dateformatVerbose'))
         },
         parse(date) {
-          return dayjs.utc(date, [getGlobalSetting('dateformatVerbose'), undefined]).toDate()
+          return dayjs(date, [getGlobalSetting('dateformatVerbose'), undefined]).toDate()
         },
         lang: {
           days: weekDaysMin.get(),
