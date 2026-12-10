@@ -26,6 +26,24 @@
           <div class="text-center">{{t "tabular.sZeroRecords"}}</div>
         {{/unless}}
       {{/if}}
+    {{/if}}
+    {{#if dashboardId}}
+      <form class="row g-2 align-items-end justify-content-center mb-4 js-dashboard-date-range">
+        <div class="col-6 col-sm-auto">
+          <label for="dashboard-visitor-start" class="form-label">{{t "overview.startDate"}}</label>
+          <input type="date" id="dashboard-visitor-start" class="form-control js-dashboard-date-start">
+        </div>
+        <div class="col-6 col-sm-auto">
+          <label for="dashboard-visitor-end" class="form-label">{{t "overview.endDate"}}</label>
+          <input type="date" id="dashboard-visitor-end" class="form-control js-dashboard-date-end">
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary">{{t "details.filter"}}</button>
+          <button type="reset" class="btn btn-outline-secondary">{{t "settings.reset"}}</button>
+        </div>
+      </form>
+    {{/if}}
+    {{#unless isCustomerDashboard}}
         <div class="row mb-4">
           <div class="col-md-6">
           {{#if timecards}}
@@ -42,7 +60,7 @@
             </div>
           </div>
         </div>
-    {{/if}}
+    {{/unless}}
     {{#if dashboardId}}
       {{#if timecards}}
       <h5 class="text-center">Period : {{period}}</h5>
@@ -87,7 +105,9 @@
             </div>
           </li>
         </ul>
-      {{/if}}
+      {{else}}
+        <div class="text-center" role="status">{{t "tabular.sZeroRecords"}}</div>
       {{/if}}
     {{/if}}
+  {{/if}}
 </template>
