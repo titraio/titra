@@ -37,7 +37,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push && "$BEFORE" != 0000000000000000000000000000000000000000 ]] &&
              git fetch --no-tags --depth=1 origin "$BEFORE"; then
             if git diff --quiet "$BEFORE" HEAD -- server/ .github/apidocs/ .github/workflows/update-apidocs.yml; then
-              build=$(python3 .github/apidocs/metadata-changed.py "$BEFORE")
+              build=$(node .github/apidocs/metadata-changed.cjs "$BEFORE")
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
