@@ -356,6 +356,9 @@
     "addTask": "Agregar Tarea"
   },
   "details": {
+    "printReport": "Imprimir / PDF",
+    "printTitle": "Informe de horas del proyecto",
+    "printUnavailable": "No se pudo preparar el informe para imprimir. Revisa los filtros e inténtalo de nuevo.",
     "filter": "Filtrar",
     "detailed": "Detallado",
     "daily": "Diario",

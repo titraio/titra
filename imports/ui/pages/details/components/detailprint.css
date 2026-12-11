@@ -1,0 +1,55 @@
+#titra-print-report {
+  display: none;
+}
+
+@media print {
+  @page titra-detail-report { margin: 14mm; }
+
+  body.titra-printing-report > :not(#titra-print-report) {
+    display: none !important;
+  }
+
+  body.titra-printing-report {
+    display: block !important;
+    padding: 0 !important;
+    color: #18262e;
+    background: white;
+  }
+
+  body.titra-printing-report #titra-print-report {
+    display: block;
+    page: titra-detail-report;
+    font: 10pt/1.35 system-ui, sans-serif;
+  }
+
+  #titra-print-report header {
+    break-inside: avoid;
+    border-bottom: 1pt solid #256d78;
+    margin-bottom: 4mm;
+    padding-bottom: 2mm;
+  }
+
+  #titra-print-report h1 { font-size: 19pt; }
+  #titra-print-report p { margin: 0 0 1.5mm; }
+
+  #titra-print-report table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  #titra-print-report thead { display: table-header-group; }
+  #titra-print-report tr { break-inside: avoid; }
+
+  #titra-print-report th,
+  #titra-print-report td {
+    border-bottom: 0.5pt solid #aeb9be;
+    padding: 1.8mm;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  #titra-print-report th:nth-child(1) { width: 26%; }
+  #titra-print-report th:nth-child(2) { width: 23mm; }
+  #titra-print-report tr > :last-child { width: 22mm; text-align: right; }
+}

@@ -356,6 +356,9 @@
     "addTask": "Add task"
   },
   "details": {
+    "printReport": "打印 / PDF",
+    "printTitle": "项目工时报告",
+    "printUnavailable": "无法准备打印报告。请检查筛选条件后重试。",
     "filter": "过滤器",
     "detailed": "明细",
     "daily": "每天",
