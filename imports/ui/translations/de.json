@@ -169,7 +169,7 @@
       "errorsImportFailed": "Daten konnten nicht importiert werden.",
       "generalNoData": "Keine Daten zum Anzeigen.",
       "removeFile": {
-        "title": null
+        "title": "Datei entfernen"
       }
     }
   },
@@ -482,6 +482,9 @@
     "unknown_error": "Ein unbekannter Fehler ist aufgetreten."
   },
   "login": {
+    "ldap_authentication_failed": "Die LDAP-Anmeldung ist fehlgeschlagen. Prüfe deine Anmeldedaten.",
+    "ldap_account_conflict": "Es gibt bereits ein passendes titra-Konto. Wende dich an deine Administration.",
+    "ldap_missing_email": "Ohne E-Mail-Adresse kann kein Konto erstellt werden. Wende dich an deine Administration.",
     "400": "Anmeldung fehlgeschlagen, bitte versuchen Sie es erneut.",
     "403": "Anmeldung fehlgeschlagen, bitte überprüfen Sie die Zugangsdaten.",
     "password": "Passwort",

@@ -1,6 +1,7 @@
 import './outboundinterfacescomponent.html'
 import OutboundInterfaces from '../../../../api/outboundinterfaces/outboundinterfaces'
 import { showToast } from '../../../../utils/frontend_helpers'
+import { t } from '../../../../utils/i18n.js'
 
 Template.outboundinterfacescomponent.onCreated(function outboundinterfacesCreated() {
     this.subscribe('outboundinterfaces')
@@ -48,7 +49,7 @@ Template.outboundinterfacescomponent.events({
                     showToast(error)
                     console.error(error)
                 } else {
-                    showToast('notifications.success')
+                    showToast(t('notifications.success'))
                     templateInstance.$('#_id').val('')
                     templateInstance.$('#name').val('')
                     templateInstance.$('#description').val('')
@@ -71,12 +72,13 @@ Template.outboundinterfacescomponent.events({
     },
     'click .js-delete-outbound-interface'(event, templateInstance) {
         event.preventDefault()
-        Meteor.call('outboundinterfaces.remove', templateInstance.$(event.currentTarget).data('interface-id'), (error) => {
+        const _id = templateInstance.$(event.currentTarget).data('interface-id')
+        Meteor.call('outboundinterfaces.remove', { _id }, (error) => {
             if (error) {
-            showToast(error)
-            console.error(error)
+                showToast(error)
+                console.error(error)
             } else {
-            showToast('notifications.success')
+                showToast(t('notifications.success'))
             }
         })
     },
