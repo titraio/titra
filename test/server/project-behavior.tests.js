@@ -204,6 +204,14 @@ describe('Project administration and reporting (server)', function () {
     assert.deepEqual(await getTopTasks._execute(caller, { projectId: 'all', includeNotBillableTime: false }), [{ _id: 'Review', count: 9 }])
   })
 
+  it('lists active names for a public project', async function () {
+    await Projects.updateAsync(projectId, { $set: { public: true } })
+    await Meteor.users.updateAsync(memberId, { $set: { inactive: true } })
+    const users = await getProjectUsers._execute({ userId: ownerId }, { projectId })
+    const byId = Object.fromEntries(users.map(({ _id, profile }) => [_id, profile.name]))
+    assert.deepEqual(byId, { [ownerId]: ownerId, [adminId]: adminId })
+  })
+
   it('denies team administration to a regular project member', async function () {
     const ctx = { userId: memberId }
     const before = await Projects.findOneAsync(projectId)

@@ -11,6 +11,7 @@ import {
 import Timecards from '../imports/api/timecards/timecards'
 import Projects from '../imports/api/projects/projects'
 import Tasks from '../imports/api/tasks/tasks'
+import { findWritableTaskProject } from '../imports/api/tasks/server/projectAccess.js'
 import { normalizeDomain } from '../imports/utils/domainHelpers.js'
 
 function sendResponse(res, statusCode, message, payload) {
@@ -552,9 +553,9 @@ WebApp.handlers.use('/project/task/create/', async (req, res) => {
       return
     }
 
-    // Check if user has access to the project
-    const project = await checkProjectAccess(json.projectId, meteorUser._id, res)
+    const project = await findWritableTaskProject(json.projectId, meteorUser._id)
     if (!project) {
+      sendResponse(res, 403, 'The project is not available for editing.')
       return
     }
 

@@ -66,6 +66,48 @@ describe('Time entry reporting and export (server)', function () {
     assert.equal((await Timecards.findOneAsync({ projectId, task: 'Planning' })).hours, 2.5)
   })
 
+  it('resolves weekly saving only when the database write completes', async function () {
+    let signalWrite, releaseWrite
+    const started = new Promise(resolve => { signalWrite = resolve })
+    const barrier = new Promise(resolve => { releaseWrite = resolve })
+    const original = Timecards.updateAsync
+    const descriptor = Object.getOwnPropertyDescriptor(Timecards, 'updateAsync')
+    Timecards.updateAsync = async function (...args) {
+      signalWrite()
+      await barrier
+      return original.apply(this, args)
+    }
+
+    let acknowledged = false
+    const finish = call(upsertWeek, [{ projectId, task: 'Blocked write', date: startDate, hours: 2 }])
+      .then(() => { acknowledged = true })
+    try {
+      await started
+      assert.equal(await Timecards.find({ projectId }).countAsync(), 0)
+      assert.equal(acknowledged, false)
+    } finally {
+      releaseWrite()
+      try {
+        await finish
+      } finally {
+        if (descriptor) Object.defineProperty(Timecards, 'updateAsync', descriptor)
+        else delete Timecards.updateAsync
+      }
+    }
+    assert.equal((await Timecards.findOneAsync({ projectId })).hours, 2)
+  })
+
+  it('does not write any weekly rows when a later row is invalid or fails the entry rule', async function () {
+    const first = { projectId, task: 'Planning', date: startDate, hours: 2 }
+    assert.throws(() => call(upsertWeek, [first, { ...first, hours: 'two' }]), /Expected number/)
+    assert.equal(await Timecards.find({ projectId }).countAsync(), 0)
+
+    await Globalsettings.updateAsync(ruleId, { $set: { value: 'return timecard.hours < 4' } })
+    await assert.rejects(() => call(upsertWeek, [first, { ...first, task: 'Rejected', hours: 4 }]), /time_entry_rule_failed/)
+    assert.equal(await Timecards.find({ projectId }).countAsync(), 0)
+    assert.equal(await Tasks.find({ userId }).countAsync(), 0)
+  })
+
   it('allows authorized project administrators to record and edit a teammate’s time including a rate', async function () {
     await Projects.updateAsync(projectId, { $set: { admins: [], team: [colleagueId] } })
     const args = { projectId, task: 'Review', date: startDate, hours: 2, taskRate: 45, user: 'Colleague' }

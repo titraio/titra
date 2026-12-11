@@ -146,7 +146,7 @@ Template.magicPopup.events({
       return true
     })
     if (selectedEntries.length > 0) {
-      Meteor.call('upsertWeek', selectedEntries, (result, error) => {
+      Meteor.call('upsertWeek', selectedEntries, (error) => {
         if (error) {
           console.error(error)
         } else {

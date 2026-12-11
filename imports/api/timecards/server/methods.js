@@ -247,16 +247,20 @@ const insertTimeCardMethod = new ValidatedMethod({
  */
 const upsertWeek = new ValidatedMethod({
   name: 'upsertWeek',
-  validate(args) {
-    check(args, Array)
-  },
-  mixins: [authenticationMixin, transactionLogMixin],
-  async run(weekArray) {
-    weekArray.forEach(async (element) => {
+  validate(weekArray) {
+    check(weekArray, Array)
+    for (const element of weekArray) {
+      check(element, Object)
       check(element.projectId, String)
       check(element.task, String)
       check(element.date, Date)
       check(element.hours, Number)
+    }
+  },
+  mixins: [authenticationMixin, transactionLogMixin],
+  async run(weekArray) {
+    // Reject invalid batches before the first write.
+    for (const element of weekArray) {
       await checkTimeEntryRule({
         userId: this.userId,
         projectId: element.projectId,
@@ -265,6 +269,8 @@ const upsertWeek = new ValidatedMethod({
         date: element.date,
         hours: element.hours,
       })
+    }
+    for (const element of weekArray) {
       await upsertTimecard(
         element.projectId,
         element.task,
@@ -272,7 +278,7 @@ const upsertWeek = new ValidatedMethod({
         element.hours,
         this.userId,
       )
-    })
+    }
   },
 })
 /**
