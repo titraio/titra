@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict'
+import { Meteor } from 'meteor/meteor'
+import { Random } from 'meteor/random'
+import Projects from '../../imports/api/projects/projects.js'
+import Tasks from '../../imports/api/tasks/tasks.js'
+import Timecards from '../../imports/api/timecards/timecards.js'
+import { Globalsettings } from '../../imports/api/globalsettings/globalsettings.js'
+import WebhookVerification from '../../imports/api/webhookverification/webhookverification.js'
+import '../../server/APIroutes.js'
+
+describe('Project and time entry HTTP API (server)', function () {
+  const base = 'http://127.0.0.1:3100'
+  let userId
+  let otherId
+  let token
+  let ownProject
+  let otherProject
+
+  async function request(path, { auth = token, body } = {}) {
+    const headers = {}
+    if (auth) headers.authorization = `Bearer ${auth}`
+    if (body !== undefined) headers['content-type'] = 'application/json'
+    const response = await fetch(new URL(path, base), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(3000),
+    })
+    return { status: response.status, headers: response.headers, ...(await response.json()) }
+  }
+
+  beforeEach(async function () {
+    userId = Random.id()
+    otherId = Random.id()
+    token = Random.id()
+    await Meteor.users.insertAsync({ _id: userId, profile: { APItoken: token } })
+    await Meteor.users.insertAsync({ _id: otherId, profile: { APItoken: Random.id() } })
+    ownProject = await Projects.insertAsync({ userId, name: 'Own project', public: false })
+    otherProject = await Projects.insertAsync({ userId: otherId, name: 'Other project', public: false })
+  })
+
+  afterEach(async function () {
+    const ids = { $in: [userId, otherId] }
+    await Timecards.removeAsync({ userId: ids })
+    await Tasks.removeAsync({ $or: [{ userId: ids }, { projectId: { $in: [ownProject, otherProject] } }] })
+    await Projects.removeAsync({ userId: ids })
+    await Meteor.users.removeAsync({ _id: ids })
+  })
+
+  it('requires an API token to list projects and omits another user’s private project', async function () {
+    const unauthenticated = await request('/project/list/', { auth: null })
+    assert.equal(unauthenticated.status, 401)
+    const result = await request('/project/list/')
+    assert.equal(result.status, 200)
+    assert.equal(result.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(result.payload.map(({ _id }) => _id), [ownProject])
+  })
+
+  it('requires an API token consistently across project, timer and time-entry routes', async function () {
+    for (const [path, body] of [
+      ['/timeentry/create/', {}], ['/timeentry/list/2026-02-10'], ['/timeentry/daterange/2026-02-10/2026-02-11'],
+      [`/project/timeentries/${ownProject}`], [`/project/timeentriesfordaterange/${ownProject}/2026-02-10/2026-02-11`],
+      ['/project/create/', {}], ['/timer/start/', {}], ['/timer/get/'], ['/timer/stop/', {}],
+      ['/project/task/create/', {}], [`/project/tasks/${ownProject}`], [`/project/task/stats/${ownProject}`],
+    ]) {
+      const result = await request(path, { auth: null, body })
+      assert.equal(result.status, 401, path)
+      assert.equal(result.payload, undefined, path)
+    }
+  })
+
+  it('rejects invalid write arguments before creating any records', async function () {
+    for (const [path, body] of [
+      ['/timeentry/create/', { projectId: ownProject, task: 'Review', date: '2026-02-10', hours: 'two' }],
+      ['/project/create/', { name: 7 }],
+      ['/project/task/create/', { projectId: ownProject, name: 7 }],
+    ]) {
+      const result = await request(path, { body })
+      assert.equal(result.status, 500, path)
+      assert.match(result.message, /Invalid parameters/, path)
+    }
+    assert.equal(await Timecards.find({ projectId: ownProject }).countAsync(), 0)
+    assert.equal(await Tasks.find({ projectId: ownProject }).countAsync(), 0)
+    assert.equal(await Projects.find({ userId }).countAsync(), 1)
+  })
+
+  it('denies access to the private project’s date range, tasks and task statistics', async function () {
+    for (const path of [
+      `/project/timeentriesfordaterange/${otherProject}/2026-02-10/2026-02-11`,
+      `/project/tasks/${otherProject}`, `/project/task/stats/${otherProject}`,
+    ]) {
+      const result = await request(path)
+      assert.equal(result.status, 403, path)
+      assert.equal(result.payload, undefined, path)
+    }
+    assert.equal((await request('/project/task/create/', {
+      body: { projectId: otherProject, name: 'Review', start: '2026-02-10', end: '2026-02-11' },
+    })).status, 403)
+    assert.equal(await Tasks.find({ projectId: otherProject }).countAsync(), 0)
+  })
+
+  it('creates a project owned by the authenticated user', async function () {
+    const result = await request('/project/create/', { body: { name: 'New project', rate: 100 } })
+    assert.equal(result.status, 200)
+    const created = await Projects.findOneAsync(result.payload.projectId)
+    assert.equal(created.name, 'New project')
+    assert.equal(created.rate, 100)
+    assert.equal(created.userId, userId)
+  })
+
+  it('creates a time entry and lists it for the recorded date and range', async function () {
+    const create = await request('/timeentry/create/', {
+      body: { projectId: ownProject, task: 'Review', date: '2026-02-10', hours: 2.5 },
+    })
+    assert.equal(create.status, 200)
+    await Timecards.insertAsync({
+      projectId: ownProject, userId: otherId, task: 'Other entry',
+      date: new Date('2026-02-10T00:00:00.000Z'), hours: 4,
+    })
+    for (const path of ['/timeentry/list/2026-02-10', '/timeentry/daterange/2026-02-09/2026-02-10']) {
+      const result = await request(path)
+      assert.equal(result.status, 200)
+      assert.deepEqual(result.payload.map(({ _id }) => _id), [create.payload.timecardId])
+      assert.equal(result.payload[0].hours, 2.5)
+    }
+  })
+
+  it('rejects recording time on another user’s private project without inserting a record', async function () {
+    const result = await request('/timeentry/create/', {
+      body: { projectId: otherProject, task: 'Review', date: '2026-02-10', hours: 2.5 },
+    })
+    assert.equal(result.status, 403)
+    assert.equal(await Timecards.find({ projectId: otherProject }).countAsync(), 0)
+  })
+
+  it('starts, reads and stops the running timer', async function () {
+    const call = (action, write = false) => request(`/timer/${action}/`, write ? { body: {} } : {})
+    assert.equal((await call('get')).status, 500)
+    assert.equal((await call('start', true)).status, 200)
+    assert.equal((await call('start', true)).status, 500)
+    const current = await call('get')
+    const stopped = await call('stop', true)
+    assert.equal(current.status, 200)
+    assert.equal(stopped.status, 200)
+    assert.equal(stopped.payload.startTime, current.payload.startTime)
+    assert.ok(stopped.payload.duration >= current.payload.duration)
+    assert.equal((await call('stop', true)).status, 500)
+  })
+
+  it('creates a project task and reports planned time versus actuals', async function () {
+    const day = '2026-02-10T00:00:00.000Z'
+    const result = await request('/project/task/create/', {
+      body: { projectId: ownProject, name: 'Design', start: day, end: day, estimatedHours: 5 },
+    })
+    assert.equal(result.status, 200)
+    const taskId = result.payload.taskId
+    await Timecards.insertAsync({ projectId: ownProject, userId, task: 'Design', date: new Date(day), hours: 2 })
+    const list = await request(`/project/tasks/${ownProject}`)
+    assert.equal(list.status, 200)
+    assert.deepEqual(list.payload.map(x => x._id), [taskId])
+    const stats = await request(`/project/task/stats/${ownProject}`)
+    assert.equal(stats.status, 200)
+    assert.equal(stats.payload.totalEstimatedHours, 5)
+    assert.equal(stats.payload.totalActualHours, 2)
+    assert.equal(stats.payload.tasks[0].variance, -3)
+  })
+
+  it('lists project time only in the selected date range', async function () {
+    const entries = []
+    for (const date of ['2026-02-10', '2026-02-11']) {
+      entries.push(await Timecards.insertAsync({
+        projectId: ownProject, userId, task: 'Review', date: new Date(date), hours: 1,
+      }))
+    }
+    const all = await request(`/project/timeentries/${ownProject}`)
+    assert.deepEqual(all.payload.map(x => x._id).sort(), [...entries].sort())
+    const range = await request(`/project/timeentriesfordaterange/${ownProject}/2026-02-10/2026-02-10`)
+    assert.equal(range.status, 200)
+    assert.deepEqual(range.payload.map(x => x.date), ['2026-02-10T00:00:00.000Z'])
+    assert.equal((await request(`/project/timeentries/${otherProject}`)).status, 403)
+  })
+
+  it('ignores a verification webhook when disabled and applies configured actions when active', async function () {
+    const webhook = '/user/action-verification/webhook/'
+    assert.equal((await request(webhook, { body: {} })).status, 404)
+    const settingId = await Globalsettings.insertAsync({ name: 'enableUserActionVerification', value: true })
+    let interfaceId
+    try {
+      assert.equal((await request(webhook, { body: {} })).status, 404)
+      interfaceId = await WebhookVerification.insertAsync({
+        active: true,
+        allowedDomains: 'example.invalid',
+        verificationPeriod: 2,
+        processData: 'return { action: this.webhookData.action, userId: this.webhookData.userId }',
+      })
+      assert.equal((await request(webhook, { body: {} })).status, 403)
+      await WebhookVerification.updateAsync(interfaceId, { $set: { allowedDomains: '127.0.0.1' } })
+      const call = action => request(webhook, { body: { userId, action } })
+      assert.equal((await call('')).status, 200)
+      assert.equal((await call('complete')).status, 404)
+      await Meteor.users.updateAsync(userId, { $set: { actionVerification: { required: true } } })
+      assert.equal((await call('complete')).status, 200)
+      const completed = (await Meteor.users.findOneAsync(userId)).actionVerification
+      assert.equal(completed.completed, true)
+      assert.ok(completed.completedAt instanceof Date)
+      assert.equal((await call('revoke')).status, 200)
+      const revoked = (await Meteor.users.findOneAsync(userId)).actionVerification
+      assert.equal(revoked.completed, false)
+      assert.equal(revoked.completedAt, undefined)
+      assert.ok(revoked.deadline > completed.completedAt)
+      assert.equal((await call('not-a-configured-action')).status, 400)
+    } finally {
+      if (interfaceId) await WebhookVerification.removeAsync(interfaceId)
+      await Globalsettings.removeAsync(settingId)
+    }
+  })
+
+  it('returns an error without writing data for a JSON null create request', async function () {
+    for (const path of ['/timeentry/create/', '/project/task/create/']) {
+      const result = await request(path, { body: null })
+      assert.equal(result.status, 500, path)
+      assert.match(result.message, /Missing mandatory parameters/, path)
+    }
+    assert.equal(await Timecards.find({ projectId: ownProject }).countAsync(), 0)
+    assert.equal(await Tasks.find({ projectId: ownProject }).countAsync(), 0)
+  })
+})

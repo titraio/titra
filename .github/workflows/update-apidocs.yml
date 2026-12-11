@@ -1,53 +1,76 @@
-# .github/workflows/update-apidocs.yml
-
 name: Generate and Deploy API Docs
 
-# Controls when the action will run.
-# This workflow runs on every push to the 'main' branch.
 on:
   push:
     branches:
-      - master # Change this to your default branch (e.g., master)
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+      - master
+    paths:
+      - 'server/**'
+      - 'package.json' # Contains the apiDoc metadata.
+      - '.github/apidocs/**'
+      - '.github/workflows/update-apidocs.yml'
+  workflow_dispatch:
+
+permissions: {}
+
 jobs:
-  build-and-deploy:
-    # The type of runner that the job will run on
+  check-inputs:
+    # A manual run from another branch must not replace the live docs.
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.docs.outputs.build }}
     steps:
-      - name: Free disk space
-        run: curl -fsSL https://raw.githubusercontent.com/kou/arrow/e49d8ae15583ceff03237571569099a6ad62be32/ci/scripts/util_free_space.sh | bash
-
-      # 1. Checks out your repository under $GITHUB_WORKSPACE, so your job can access it
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
-      # 2. Sets up Node.js in the runner
+      - name: Check documentation inputs
+        id: docs
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == push && "$BEFORE" != 0000000000000000000000000000000000000000 ]] &&
+             git fetch --no-tags --depth=1 origin "$BEFORE"; then
+            if git diff --quiet "$BEFORE" HEAD -- server/ .github/apidocs/ .github/workflows/update-apidocs.yml; then
+              build=$(node .github/apidocs/metadata-changed.cjs "$BEFORE")
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build-and-deploy:
+    needs: check-inputs
+    if: needs.check-inputs.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Publish using the existing gh-pages branch.
+    concurrency:
+      group: titra-api-docs-pages
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20' # Specify the Node.js version you use
+          node-version: '24'
 
-      # 3. Installs the apidoc CLI tool globally
-      - name: Install apidoc
-        run: npm install -g apidoc
+      - name: Install apiDoc
+        run: npm ci --prefix .github/apidocs --ignore-scripts
 
-      # 4. Runs the apidoc command to generate documentation
-      #    -i: input directory (where your documented source code is)
-      #    -o: output directory (where the docs will be generated)
-      - name: Generate API Docs
-        run: mkdir ./apidoc && apidoc -i server/ -o ./apidoc/
+      - name: Generate API docs
+        run: .github/apidocs/node_modules/.bin/apidoc -i server/ -o ./apidoc/
 
-      # 5. Deploys the generated documentation to the gh-pages branch
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
-          # This token is provided by Actions, you do not need to create your own secret
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          # The directory where your generated documentation is located
+          publish_branch: gh-pages
           publish_dir: ./apidoc

@@ -160,7 +160,8 @@ const getTasksFromInboundInterface = new ValidatedMethod({
     })
     try {
       const result = await vm.run(inboundInterface.processData)
-      if (!result || !(result instanceof Array)) {
+      // Arrays from the VM have a different Array prototype.
+      if (!Array.isArray(result)) {
         throw new Meteor.Error('notifications.inboundInterfaceError')
       }
       return result

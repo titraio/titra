@@ -147,12 +147,12 @@ const getProjectUsers = new ValidatedMethod({
       },
     )
     if (project?.public) {
-      for (const user of Meteor.users.find(
+      await Meteor.users.find(
         { inactive: { $ne: true } },
         { fields: { 'profile.name': 1 } },
-      )) {
+      ).forEachAsync((user) => {
         data.push({ _id: user._id, profile: { name: user.profile?.name } })
-      }
+      })
     } else if (project?.team || project?.admins) {
       let team = []
       if (project.team) {

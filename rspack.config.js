@@ -1,10 +1,14 @@
 const { defineConfig } = require('@meteorjs/rspack')
 const path = require('path')
 
+const configureServerTests = (Meteor, config) => (Meteor.isServer && Meteor.isTest
+  ? require('./test/tooling/rspack.cjs')(config)
+  : config)
+
 /**
  * Rspack configuration for Meteor projects.
  */
-module.exports = defineConfig((Meteor) => ({
+module.exports = defineConfig((Meteor) => configureServerTests(Meteor, {
   resolve: {
     // make sure rspack resolves the extensions we use and skip .d.ts
     extensions: ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.json', '.css', '.scss', '.sass'],

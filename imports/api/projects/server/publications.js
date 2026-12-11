@@ -1,6 +1,5 @@
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
-import isBetween from 'dayjs/plugin/isBetween'
 import { check } from 'meteor/check'
 import Projects from '../projects'
 import Timecards from '../../timecards/timecards.js'
@@ -48,201 +47,76 @@ Meteor.publish('projectStats', async function projectStats(projectId) {
   check(projectId, String)
   await checkAuthentication(this)
   dayjs.extend(utc)
-  dayjs.extend(isBetween)
-  if (!this.userId || !await Projects.findOneAsync({
+  const project = await Projects.findOneAsync({
     _id: projectId,
     $or: [{ userId: this.userId }, { public: true }, { team: this.userId }],
-  })) {
-    return this.ready()
+  })
+  if (!project) return this.ready()
+
+  const now = dayjs.utc()
+  const months = [
+    { name: 'currentMonth', month: now },
+    { name: 'previousMonth', month: now.subtract(1, 'month') },
+    { name: 'beforePreviousMonth', month: now.subtract(2, 'month') },
+  ].map(({ name, month }) => ({
+    name, title: month.format('MMM'), start: +month.startOf('month'), end: +month.endOf('month'),
+  }))
+  const allowTaskRates = await getGlobalSettingAsync('allowIndividualTaskRates')
+  const rows = new Map()
+  const totals = { totalHours: 0, totalRevenue: 0 }
+  for (const month of months) {
+    totals[`${month.name}Name`] = month.title
+    totals[`${month.name}Hours`] = 0
   }
   let initializing = true
-  const project = await Projects.findOneAsync({ _id: projectId })
-  const currentMonthName = dayjs.utc().format('MMM')
-  const currentMonthStart = dayjs.utc().startOf('month').toDate()
-  const currentMonthEnd = dayjs.utc().endOf('month').toDate()
-  const previousMonthName = dayjs.utc().subtract(1, 'month').format('MMM')
-  const previousMonthStart = dayjs.utc().subtract(1, 'month').startOf('month').toDate()
-  const previousMonthEnd = dayjs.utc().subtract(1, 'month').endOf('month').toDate()
-  const beforePreviousMonthStart = dayjs.utc().subtract(2, 'month').startOf('month').toDate()
-  const beforePreviousMonthEnd = dayjs.utc().subtract(2, 'month').endOf('month').toDate()
-  const beforePreviousMonthName = dayjs.utc().subtract(2, 'month').format('MMM')
 
-  let totalHours = 0
-  let totalRevenue = 0
-  let currentMonthHours = 0
-  let previousMonthHours = 0
-  let beforePreviousMonthHours = 0
-  const totalTimecardsRaw = await Timecards.rawCollection().aggregate([{
-    $match: { projectId },
-  }, {
-    $group: { _id: null, totalHours: { $sum: '$hours' } },
-  }]).toArray()
-  const totalTimecardsRawForRevenue = await Timecards.rawCollection().aggregate([{
-    $match: { projectId },
-  }, {
-    $group: { _id: '$userId', totalHours: { $sum: '$hours' } },
-  }]).toArray()
-  if (await getGlobalSettingAsync('allowIndividualTaskRates')) {
-    const individualRateRevenue = await Timecards.find({ projectId }).fetchAsync()
-    for (const timecard of individualRateRevenue) {
-      if (timecard.taskRate) {
-        totalRevenue += Number.parseFloat(timecard.hours) * Number.parseFloat(timecard.taskRate)
-      } else {
-        totalRevenue = project.rates && project.rates[timecard.userId]
-          ? totalRevenue += Number.parseFloat(timecard.hours)
-        * Number.parseFloat(project.rates[timecard.userId])
-          : totalRevenue += Number.parseFloat(timecard.hours) * Number.parseFloat(project.rate)
-      }
-    }
-  } else {
-    for (const revenue of totalTimecardsRawForRevenue) {
-      totalRevenue = project.rates && project.rates[revenue._id]
-        ? totalRevenue += Number.parseFloat(revenue.totalHours)
-      * Number.parseFloat(project.rates[revenue._id])
-        : totalRevenue += Number.parseFloat(revenue.totalHours) * Number.parseFloat(project.rate)
-    }
+  function apply(row, direction) {
+    const hours = Number.parseFloat(row.hours)
+    if (!Number.isFinite(hours)) return
+    const rate = Number.parseFloat(
+      (allowTaskRates && row.taskRate) || project.rates?.[row.userId] || project.rate,
+    )
+    totals.totalHours += direction * hours
+    totals.totalRevenue += direction * hours * (Number.isFinite(rate) ? rate : 0)
+    const date = +new Date(row.date)
+    const month = months.find(({ start, end }) => date >= start && date <= end)
+    if (month) totals[`${month.name}Hours`] += direction * hours
   }
-  totalHours = Number.parseFloat(totalTimecardsRaw[0]?.totalHours)
-  const currentMonthTimeCardsRaw = await Timecards.rawCollection().aggregate([{ $match: { projectId, date: { $gte: currentMonthStart, $lte: currentMonthEnd } } }, { $group: { _id: null, currentMonthHours: { $sum: '$hours' } } }]).toArray()
-  currentMonthHours = Number.parseFloat(currentMonthTimeCardsRaw[0]?.currentMonthHours)
-  const previousMonthTimeCardsRaw = await Timecards.rawCollection().aggregate([{ $match: { projectId, date: { $gte: previousMonthStart, $lte: previousMonthEnd } } }, { $group: { _id: null, previousMonthHours: { $sum: '$hours' } } }]).toArray()
-  previousMonthHours = Number.parseFloat(previousMonthTimeCardsRaw[0]?.previousMonthHours)
-  const beforePreviousMonthTimeCardsRaw = await Timecards.rawCollection().aggregate([
-    { $match: { projectId, date: { $gte: beforePreviousMonthStart, $lte: beforePreviousMonthEnd } } },
-    { $group: { _id: null, beforePreviousMonthHours: { $sum: '$hours' } } }
-  ]).toArray()
-  beforePreviousMonthHours = Number
-    .parseFloat(beforePreviousMonthTimeCardsRaw[0]?.beforePreviousMonthHours)
-  // observeChanges only returns after the initial `added` callbacks
-  // have run. Until then, we don't want to send a lot of
-  // `self.changed()` messages - hence tracking the
-  // `initializing` state.
-  const handle = await Timecards.find({ projectId, date: { $gte: beforePreviousMonthStart } })
-    .observeChangesAsync({
-      added: async (timecardId) => {
-        if (!initializing) {
-          const timecard = await Timecards.findOneAsync({ _id: timecardId })
-          if (dayjs(new Date(timecard.date)).isBetween(currentMonthStart, currentMonthEnd, null, '[]')) {
-            currentMonthHours += Number.parseFloat(timecard.hours)
-          }
-          if (dayjs(new Date(timecard.date)).isBetween(previousMonthStart, previousMonthEnd, null, '[]')) {
-            previousMonthHours += Number.parseFloat(timecard.hours)
-          }
-          if (dayjs(new Date(timecard.date)).isBetween(beforePreviousMonthStart, beforePreviousMonthEnd, null, '[]')) {
-            beforePreviousMonthHours += Number.parseFloat(timecard.hours)
-          }
-          if (project.rates && project.rates[timecard.userId]) {
-            totalRevenue += Number.parseFloat(timecard.hours)
-              * Number.parseFloat(project.rates[timecard.userId])
-          } else {
-            totalRevenue += Number.parseFloat(timecard.hours) * Number.parseFloat(project.rate)
-          }
-          totalHours += Number.parseFloat(timecard.hours)
-          this.changed(
-            'projectStats',
-            projectId,
-            {
-              totalHours,
-              totalRevenue,
-              currentMonthName,
-              currentMonthHours,
-              previousMonthHours,
-              previousMonthName,
-              beforePreviousMonthName,
-              beforePreviousMonthHours,
-            },
-          )
-        }
-      },
-      removed: async (timecardId) => {
-        if (!initializing) {
-          const timecard = await Timecards.findOneAsync({ _id: timecardId })
-          if (timecard) {
-            if (dayjs(new Date(timecard.date)).isBetween(currentMonthStart, currentMonthEnd, null, '[]')) {
-              currentMonthHours += Number.parseFloat(timecard.hours)
-            }
-            if (dayjs(new Date(timecard.date)).isBetween(previousMonthStart, previousMonthEnd, null, '[]')) {
-              previousMonthHours += Number.parseFloat(timecard.hours)
-            }
-            if (dayjs(new Date(timecard.date)).isBetween(beforePreviousMonthStart, beforePreviousMonthEnd, null, '[]')) {
-              beforePreviousMonthHours += Number.parseFloat(timecard.hours)
-            }
-            if (project?.rates && project.rates[timecard.userId]) {
-              totalRevenue += Number.parseFloat(timecard.hours)
-                * Number.parseFloat(project.rates[timecard.userId])
-            } else {
-              totalRevenue += Number.parseFloat(timecard.hours) * Number.parseFloat(project.rate)
-            }
-            totalHours += Number.parseFloat(timecard.hours)
-          }
-          this.changed(
-            'projectStats',
-            projectId,
-            {
-              totalHours,
-              totalRevenue,
-              currentMonthName,
-              currentMonthHours,
-              previousMonthHours,
-              previousMonthName,
-              beforePreviousMonthName,
-              beforePreviousMonthHours,
-            },
-          )
-        }
-      },
-      changed: async (timecardId) => {
-        if (!initializing) {
-          const timecard = await Timecards.findOneAsync({ _id: timecardId })
-          if (dayjs(new Date(timecard.date)).isBetween(currentMonthStart, currentMonthEnd, null, '[]')) {
-            currentMonthHours += Number.parseFloat(timecard.hours)
-          }
-          if (dayjs(new Date(timecard.date)).isBetween(previousMonthStart, previousMonthEnd, null, '[]')) {
-            previousMonthHours += Number.parseFloat(timecard.hours)
-          }
-          if (dayjs(new Date(timecard.date)).isBetween(beforePreviousMonthStart, beforePreviousMonthEnd, null, '[]')) {
-            beforePreviousMonthHours += Number.parseFloat(timecard.hours)
-          }
-          if (project?.rates && project?.rates[timecard.userId]) {
-            totalRevenue += Number.parseFloat(timecard.hours)
-              * Number.parseFloat(project.rates[timecard.userId])
-          } else {
-            totalRevenue += Number.parseFloat(timecard.hours) * Number.parseFloat(project.rate)
-          }
-          totalHours += Number.parseFloat(timecard.hours)
-          this.changed('projectStats', projectId, {
-            totalHours,
-            totalRevenue,
-            currentMonthName,
-            currentMonthHours,
-            previousMonthHours,
-            previousMonthName,
-            beforePreviousMonthName,
-            beforePreviousMonthHours,
-          })
-        }
-      },
-    })
-  // Instead, we'll send one `self.added()` message right after
-  // observeChanges has returned, and mark the subscription as
-  // ready.
+
+  const publishChange = () => {
+    if (!initializing) this.changed('projectStats', projectId, { ...totals })
+  }
+
+  // Observe the entire project: older entries still count towards lifetime totals.
+  // Initial added callbacks seed the same totals that later callbacks update.
+  const handle = await Timecards.find({ projectId }, {
+    fields: { date: 1, hours: 1, userId: 1, taskRate: 1 },
+  }).observeChangesAsync({
+    added(id, fields) {
+      rows.set(id, fields)
+      apply(fields, 1)
+      publishChange()
+    },
+    changed(id, fields) {
+      const previous = rows.get(id)
+      if (!previous) return
+      const next = { ...previous, ...fields }
+      apply(previous, -1)
+      rows.set(id, next)
+      apply(next, 1)
+      publishChange()
+    },
+    removed(id) {
+      const previous = rows.get(id)
+      if (!previous) return
+      rows.delete(id)
+      apply(previous, -1)
+      publishChange()
+    },
+  })
   initializing = false
-  this.added('projectStats', projectId, {
-    totalHours,
-    totalRevenue,
-    currentMonthName,
-    currentMonthHours,
-    previousMonthHours,
-    previousMonthName,
-    beforePreviousMonthName,
-    beforePreviousMonthHours,
-  })
-  // Stop observing the cursor when client unsubs.
-  // Stopping a subscription automatically takes
-  // care of sending the client any removed messages.
-  this.onStop(() => {
-    handle.stop()
-  })
+  this.added('projectStats', projectId, { ...totals })
+  this.onStop(() => handle.stop())
   return this.ready()
 })
 /**

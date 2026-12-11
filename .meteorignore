@@ -1,0 +1,3 @@
+# The test runner and coverage tools are loaded directly by Node, not Meteor.
+/test/tooling/
+/test/coverage/

@@ -1,0 +1,72 @@
+name: Server tests and coverage
+
+on:
+  pull_request:
+    branches: [master, tests/meteor-server-foundation]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Check PR release version
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      new_version: ${{ steps.version.outputs.new_version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .github/release-version.cjs
+
+  server-tests:
+    needs: version
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.version.outputs.new_version == 'true') || (github.event_name != 'pull_request' && needs.version.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TITRA_SERVER_API_MIN_LINES: '90'
+      TZ: UTC
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Test release version checks
+        run: node --test test/tooling/release-version.test.cjs
+
+      - name: Install the pinned Meteor release
+        shell: bash
+        run: |
+          release=$(cut -d@ -f2 < .meteor/release)
+          [[ "$release" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          curl -fsSL --retry 3 "https://install.meteor.com/?release=$release" -o "$RUNNER_TEMP/install-meteor.sh"
+          bash "$RUNNER_TEMP/install-meteor.sh"
+          echo "$HOME/.meteor" >> "$GITHUB_PATH"
+
+      - name: Install locked dependencies
+        run: meteor npm ci
+
+      - name: Run server tests and enforce 90% line coverage
+        run: meteor npm run test:server -- --coverage
+
+      - name: Save server coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-api-coverage
+          path: test/coverage/server/
+          if-no-files-found: ignore
+          retention-days: 14

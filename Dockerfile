@@ -1,8 +1,15 @@
-FROM node:26.13
-ENV METEOR_ALLOW_SUPERUSER true
-RUN curl https://install.meteor.com/\?release\=3.5.2 | sh
-RUN meteor --version
+FROM node:26.13 AS builder
+ENV METEOR_ALLOW_SUPERUSER=true
 WORKDIR /app/
+COPY .meteor/release ./.meteor/release
+RUN set -eu; \
+    meteor_release="$(cat .meteor/release)"; \
+    printf '%s\n' "$meteor_release" | grep -Eq '^METEOR@[0-9]+\.[0-9]+(\.[0-9]+)?$'; \
+    curl -fsSL --retry 3 "https://install.meteor.com/?release=${meteor_release#METEOR@}" -o /tmp/install-meteor.sh; \
+    bash /tmp/install-meteor.sh; \
+    rm /tmp/install-meteor.sh
+ENV PATH="/root/.meteor:${PATH}"
+RUN meteor --version
 COPY package.json .
 COPY package-lock.json .
 COPY rspack.config.js .
@@ -16,20 +23,16 @@ ENV DISABLE_CLIENT_STATS true
 ENV METEOR_DISABLE_OPTIMISTIC_CACHING 1
 RUN meteor build /build/ --server-only
 
-FROM node:26.13-alpine
+FROM node:26.13-alpine AS bundle-deps
 RUN apk --no-cache add \
 	bash \
-    curl \
 	g++ \
 	make \
 	python3
-COPY --from=0 /build/*.tar.gz /app/bundle.tar.gz
+COPY --from=builder /build/*.tar.gz /app/bundle.tar.gz
 WORKDIR /app/
 RUN tar xvzf bundle.tar.gz
-RUN cd /app/bundle/programs/server; npm ci --silent --prefer-offline --no-audit; npm prune --production;
-RUN curl -sfL https://gobinaries.com/tj/node-prune -o /tmp/node-prune.sh
-RUN chmod +x /tmp/node-prune.sh
-RUN /tmp/node-prune.sh
+RUN cd /app/bundle/programs/server && npm ci --silent --prefer-offline --no-audit --omit=dev
 RUN rm -rf /app/bundle/programs/server/npm/node_modules/meteor/babel-compiler/node_modules/typescript
 RUN rm -rf /app/bundle/programs/server/npm/node_modules/meteor/babel-compiler/node_modules/@babel
 RUN rm -rf /app/bundle/programs/server/npm/node_modules/@neovici/nullxlsx/cc-test-reporter
@@ -46,9 +49,9 @@ RUN apk --no-cache add \
 ENV PORT 3000
 EXPOSE 3000
 WORKDIR /app/
-COPY --from=1 app/bundle bundle
+RUN chown node:node /app
+COPY --from=bundle-deps --chown=node:node /app/bundle bundle
 COPY entrypoint.sh /docker/entrypoint.sh
-RUN chown -R node:node /app
 USER node
 ENTRYPOINT ["/docker/entrypoint.sh"]
 CMD ["node", "bundle/main.js"]
