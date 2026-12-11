@@ -49,9 +49,9 @@ RUN apk --no-cache add \
 ENV PORT 3000
 EXPOSE 3000
 WORKDIR /app/
-COPY --from=bundle-deps /app/bundle bundle
+RUN chown node:node /app
+COPY --from=bundle-deps --chown=node:node /app/bundle bundle
 COPY entrypoint.sh /docker/entrypoint.sh
-RUN chown -R node:node /app
 USER node
 ENTRYPOINT ["/docker/entrypoint.sh"]
 CMD ["node", "bundle/main.js"]
