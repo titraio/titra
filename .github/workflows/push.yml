@@ -98,8 +98,10 @@ jobs:
       BASE_SHA: ${{ github.event.before }}
       RELEASE_RECHECK: 'true'
       RELEASE_TAG: ${{ needs.version.outputs.tag }}
-      RELEASE_STATE: ${{ runner.temp }}/release-state
     steps:
+      - name: Set the release state path
+        run: printf 'RELEASE_STATE=%s/release-state\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
       - name: Checkout tested commit
         uses: actions/checkout@v6
         with:
