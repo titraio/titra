@@ -1,9 +1,26 @@
 import { ValidatedMethod } from 'meteor/mdg:validated-method'
 import { check, Match } from 'meteor/check'
+import { Meteor } from 'meteor/meteor'
 import Tasks from '../tasks.js'
+import { findWritableTaskProject } from './projectAccess.js'
 import { sanitizeObject } from '../../../utils/sanitizer.js'
 import { taskForbiddenCustomfieldKeys } from '../../../utils/securityFieldPolicies.js'
 import { authenticationMixin, transactionLogMixin } from '../../../utils/server_method_helpers.js'
+
+async function requireWritableProject(projectId, userId) {
+  const project = await findWritableTaskProject(projectId, userId)
+  if (!project) {
+    throw new Meteor.Error('project-task-not-editable', 'The project or task is not available for editing.')
+  }
+  return project
+}
+
+async function taskWriteSelector(taskId, userId) {
+  const task = await Tasks.findOneAsync({ _id: taskId }, { fields: { projectId: 1 } })
+  // Authorize against the stored project, never a project supplied for the task edit.
+  const project = await requireWritableProject(task?.projectId, userId)
+  return { _id: taskId, projectId: project._id }
+}
 
 /**
 Inserts a new project task into the Tasks collection.
@@ -32,6 +49,7 @@ const insertProjectTask = new ValidatedMethod({
   async run({
     projectId, name, start, end = start, estimatedHours, dependencies, customfields,
   }) {
+    await requireWritableProject(projectId, this.userId)
     await Tasks.insertAsync({
       ...sanitizeObject(customfields, taskForbiddenCustomfieldKeys),
       projectId,
@@ -74,7 +92,8 @@ const updateTask = new ValidatedMethod({
   async run({
     taskId, name, start, end, estimatedHours, dependencies, customfields,
   }) {
-    await Tasks.updateAsync(taskId, {
+    const selector = await taskWriteSelector(taskId, this.userId)
+    await Tasks.updateAsync(selector, {
       $set: {
         ...sanitizeObject(customfields, taskForbiddenCustomfieldKeys),
         name,
@@ -102,7 +121,8 @@ const removeProjectTask = new ValidatedMethod({
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({ taskId }) {
-    await Tasks.removeAsync({ _id: taskId })
+    const selector = await taskWriteSelector(taskId, this.userId)
+    await Tasks.removeAsync(selector)
   },
 })
 
