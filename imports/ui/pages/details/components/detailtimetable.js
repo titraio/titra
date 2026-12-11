@@ -16,11 +16,13 @@ import {
   getUserSetting,
   getUserTimeUnitVerbose,
   showToast,
+  showErrorToast,
   waitForElement,
 } from '../../../../utils/frontend_helpers'
 import { projectResources } from '../../../../api/users/users.js'
 import Projects from '../../../../api/projects/projects'
 import { buildDetailedTimeEntriesForPeriodSelectorAsync } from '../../../../utils/server_method_helpers'
+import printTimeReport from './detailprint.js'
 import './detailtimetable.html'
 import './pagination.js'
 import './limitpicker.js'
@@ -90,6 +92,8 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
   this.selector = new ReactiveVar()
   this.filters = new ReactiveVar({})
   this.outboundInterfaces = new ReactiveVar([])
+  this.printing = new ReactiveVar(false)
+  this.printJob = {}
   this.subscribe('customfieldsForClass', { classname: 'time_entry' })
   this.subscribe('customfieldsForClass', { classname: 'project' })
   this.autorun(() => {
@@ -109,7 +113,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
           search: this.search.get(),
           sort: this.sort.get(),
           page: Number(FlowRouter.getQueryParam('page')),
-          filters: this.filters.get(),
+          filters: structuredClone(this.filters.get()),
         }
         if (this.data?.period.get() === 'custom') {
           subscriptionParameters.dates = {
@@ -117,6 +121,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
             endDate: getUserSetting('customEndDate') ? getUserSetting('customEndDate') : dayjs.utc().toDate(), // Ensure consistent timezone usage
           }
         }
+        this.reportRequest = subscriptionParameters
         this.detailedEntriesPeriodCountHandle = this.subscribe('getDetailedTimeEntriesForPeriodCount', subscriptionParameters)
         this.detailedTimeEntriesForPeriodHandle = this.subscribe('getDetailedTimeEntriesForPeriod', subscriptionParameters)
     }
@@ -140,7 +145,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
         limit: this.data?.limit.get(),
         page: Number(FlowRouter.getQueryParam('page')),
         sort: this.sort.get(),
-        filters: this.filters.get(),
+        filters: structuredClone(this.filters.get()),
       }))
       delete this.selector.get()[1].skip
     }
@@ -435,7 +440,39 @@ Template.detailtimetable.onRendered(() => {
     }
   })
 })
+// Use the report's existing authorized publication, requesting all matching
+// rows without changing the route, page size, or billing status.
+function loadPrintableRows(request) {
+  let finish
+  const promise = new Promise((resolve, reject) => {
+    let subscription
+    let timeout
+    let settled = false
+    finish = (error, rows) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      subscription?.stop()
+      if (error) reject(error)
+      else resolve(rows)
+    }
+    timeout = setTimeout(() => finish(new Error('Print subscription timed out')), 30000)
+    subscription = Meteor.subscribe('getDetailedTimeEntriesForPeriod', request, {
+      onReady() {
+        buildDetailedTimeEntriesForPeriodSelectorAsync(structuredClone(request))
+          .then(([selector, options]) => finish(null, Timecards.find(selector, options).fetch()))
+          .catch(finish)
+      },
+      onStop(error) {
+        if (error) finish(error)
+      },
+    })
+  })
+  return { promise, cancel: () => finish(new Error('Report closed')) }
+}
+
 Template.detailtimetable.helpers({
+  printing: () => Template.instance().printing.get(),
   detailTimeEntries() {
     if(Template.instance().selector.get()) {
       return Timecards
@@ -471,6 +508,58 @@ Template.detailtimetable.helpers({
   outboundInterfaces: () => Template.instance().outboundInterfaces?.get(),
 })
 Template.detailtimetable.events({
+  'click .js-print-report': async (event, templateInstance) => {
+    event.preventDefault()
+    if (templateInstance.printing.get()) return
+    const current = templateInstance.reportRequest
+    const user = Meteor.userId()
+    if (!current || !templateInstance.detailedEntriesPeriodCountHandle?.ready()) {
+      showErrorToast(t('details.printUnavailable'))
+      return
+    }
+    const job = templateInstance.printJob
+    templateInstance.printing.set(true)
+    try {
+      const { promise, cancel } = loadPrintableRows({
+        ...structuredClone(current), limit: -1, page: undefined,
+      })
+      job.cancel = cancel
+      const entries = await promise
+      if (templateInstance.view.isDestroyed || Meteor.userId() !== user) return
+      const projectIds = current.projectId
+      const countsId = Array.isArray(projectIds) ? projectIds.join('') : projectIds
+      const count = Counts.findOne(countsId)?.count
+      if (templateInstance.reportRequest !== current || !entries.length || entries.length !== count) {
+        throw new Error('Print records do not match the current report')
+      }
+      const formatDate = (date) => dayjs.utc(date).format(getGlobalSetting('dateformat'))
+      const unit = getUserTimeUnitVerbose()
+      const dates = entries.reduce(
+        ([first, last], { date }) => [date < first ? date : first, date > last ? date : last],
+        [entries[0].date, entries[0].date],
+      )
+      const total = entries.reduce((sum, entry) => sum + entry.hours, 0)
+      job.cleanup?.()
+      job.cleanup = printTimeReport({
+        title: t('details.printTitle'),
+        dates: [t('globals.date'), dates.map(formatDate).join(' – ')].join(': '),
+        total: `${t('details.totalTime')}: ${timeInUserUnit(total) || 0} ${unit}`,
+        columns: [t('globals.project'), t('globals.date'), t('globals.task'), unit],
+        rows: entries.map((entry) => [
+          Projects.findOne(entry.projectId)?.name ?? '',
+          formatDate(entry.date), entry.task, timeInUserUnit(entry.hours) || 0,
+        ]),
+      })
+    } catch (error) {
+      if (!templateInstance.view.isDestroyed) {
+        console.error(error)
+        showErrorToast(t('details.printUnavailable'))
+      }
+    } finally {
+      job.cancel = undefined
+      if (!templateInstance.view.isDestroyed) templateInstance.printing.set(false)
+    }
+  },
   'click .js-export-csv': (event, templateInstance) => {
     event.preventDefault()
     const csvArray = [`\uFEFF${t('globals.project')},${t('globals.date')},${t('globals.task')}`]
@@ -737,6 +826,8 @@ Template.detailtimetable.events({
   },
 })
 Template.detailtimetable.onDestroyed(() => {
+  Template.instance().printJob.cancel?.()
+  Template.instance().printJob.cleanup?.()
   FlowRouter.setQueryParams({ page: null })
   try {
     Template.instance().datatable?.destroy()

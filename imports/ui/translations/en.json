@@ -352,6 +352,9 @@
     "addTask": "Add task"
   },
   "details": {
+    "printReport": "Print / PDF",
+    "printTitle": "Project time report",
+    "printUnavailable": "The report could not be prepared for printing. Check the filters and try again.",
     "filter": "Filter",
     "detailed": "Detailed",
     "daily": "Daily",
