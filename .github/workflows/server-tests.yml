@@ -2,7 +2,7 @@ name: Server tests and coverage
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, tests/meteor-server-foundation]
   workflow_dispatch:
   workflow_call:
 

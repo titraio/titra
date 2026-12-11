@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   version:
     name: Check release version
@@ -30,16 +34,71 @@ jobs:
     if: needs.version.outputs.new_version == 'true'
     uses: ./.github/workflows/server-tests.yml
 
+  docker-build:
+    name: Build and smoke-test linux/${{ matrix.arch }}
+    needs: [version, server-tests]
+    if: needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Build the native runtime image locally
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          provenance: false
+          tags: titra-smoke:${{ matrix.arch }}
+          cache-from: type=gha,scope=titra-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=titra-${{ matrix.arch }}
+
+      - name: Start titra against a fresh MongoDB
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: bash test/tooling/docker-smoke-test.sh "titra-smoke:$ARCH" "$ARCH"
+
+      - name: Save the exact tested image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: docker image save "titra-smoke:$ARCH" | gzip -1 > "$RUNNER_TEMP/titra-image.tar.gz"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docker-image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/titra-image.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   release:
     name: Publish tested Docker images and GitHub release
-    needs: [version, server-tests]
-    if: github.repository == 'titraio/titra' && github.ref == 'refs/heads/master' && needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success'
-    runs-on: ubuntu-latest
+    needs: [version, server-tests, docker-build]
+    if: github.repository == 'titraio/titra' && github.ref == 'refs/heads/master' && needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success' && needs.docker-build.result == 'success'
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     concurrency:
       group: titra-release-master
       cancel-in-progress: false
+    env:
+      BASE_SHA: ${{ github.event.before }}
+      RELEASE_RECHECK: 'true'
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+      RELEASE_STATE: ${{ runner.temp }}/release-state
     steps:
       - name: Checkout tested commit
         uses: actions/checkout@v6
@@ -47,56 +106,66 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Recheck version before publishing
-        env:
-          BASE_SHA: ${{ github.event.before }}
-          RELEASE_RECHECK: 'true'
+      - name: Download both smoke-tested images
+        uses: actions/download-artifact@v8
+        with:
+          pattern: docker-image-*
+          path: ${{ runner.temp }}/docker-images
+
+      - name: Load both tested local images
+        run: |
+          for arch in amd64 arm64; do
+            archive="$RUNNER_TEMP/docker-images/docker-image-$arch/titra-image.tar.gz"
+            docker image load --input "$archive"
+            rm "$archive"
+          done
+
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Recheck version before publication
         run: node .github/release-version.cjs
 
-      - name: Free disk space
-        run: curl -fsSL https://raw.githubusercontent.com/kou/arrow/e49d8ae15583ceff03237571569099a6ad62be32/ci/scripts/util_free_space.sh | bash
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4.1.0
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4.1.0
-
       - name: Login to Docker Hub (kromit)
-        uses: docker/login-action@v4.2.0
+        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push to kromit
-        uses: docker/build-push-action@v7.2.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: kromit/titra:latest, kromit/titra:${{needs.version.outputs.tag}}
-          # Cache the build layers to GitHub's cache
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Stage and verify the versioned kromit image
+        run: bash .github/docker-release.sh stage kromit/titra "$RELEASE_TAG" "$RELEASE_STATE"
 
       - name: Login to Docker Hub (titraio)
-        uses: docker/login-action@v4.2.0
+        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME_TITRAIO }}
           password: ${{ secrets.DOCKERHUB_TOKEN_TITRAIO }}
 
-      - name: Build and push to titraio
-        uses: docker/build-push-action@v7.2.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: titraio/titra:latest, titraio/titra:${{needs.version.outputs.tag}}
-          # Reuse the build layers from the GitHub cache
-          cache-from: type=gha
+      - name: Stage and verify the versioned titraio image
+        run: bash .github/docker-release.sh stage titraio/titra "$RELEASE_TAG" "$RELEASE_STATE"
 
-      - name: Create GitHub release after both images are pushed
-        uses: softprops/action-gh-release@v3.0.0
+      - name: Recheck version before promoting latest
+        run: node .github/release-version.cjs
+
+      - name: Promote the verified titraio image to latest
+        run: bash .github/docker-release.sh promote titraio/titra "$RELEASE_TAG" "$RELEASE_STATE"
+
+      - name: Login to Docker Hub (kromit)
+        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Promote the verified kromit image to latest
+        run: bash .github/docker-release.sh promote kromit/titra "$RELEASE_TAG" "$RELEASE_STATE"
+
+      - name: Verify both latest tags before creating the release
+        run: |
+          bash .github/docker-release.sh verify titraio/titra "$RELEASE_TAG" "$RELEASE_STATE"
+          bash .github/docker-release.sh verify kromit/titra "$RELEASE_TAG" "$RELEASE_STATE"
+          node .github/release-version.cjs
+
+      - name: Create GitHub release after both latest images are verified
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
         with:
           token: ${{ github.token }}
           tag_name: ${{ needs.version.outputs.tag }}
