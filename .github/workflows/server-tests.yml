@@ -2,8 +2,9 @@ name: Server tests and coverage
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, tests/meteor-server-foundation]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,7 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    name: Check PR release version
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      new_version: ${{ steps.version.outputs.new_version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .github/release-version.cjs
+
   server-tests:
+    needs: version
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.version.outputs.new_version == 'true') || (github.event_name != 'pull_request' && needs.version.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -24,6 +43,9 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Test release version checks
+        run: node --test test/tooling/release-version.test.cjs
 
       - name: Install the pinned Meteor release
         shell: bash
