@@ -1,44 +1,37 @@
-[![Docker build](https://github.com/titraio/titra/actions/workflows/push.yml/badge.svg)](https://github.com/titraio/titra/actions/workflows/push.yml) ![Docker Pulls](https://badgen.net/docker/pulls/kromit/titra) ![Latest Release](https://img.shields.io/github/v/release/titraio/titra.svg)
-
-
 # ![titra logo](public/favicons/favicon-32x32.png) titra
-Modern open source project time tracking for freelancers and small teams
 
-We believe in the philosophy ["Do One Thing And Do It Well."](https://en.wikipedia.org/wiki/Unix_philosophy#Do_One_Thing_and_Do_It_Well) and try to follow it in the design and implementation of titra. A great companion for titra is [Wekan](https://wekan.github.io/), where you can plan your tasks and track your time against later on.
+**Open-source project time tracking for freelancers and small teams.**
+Start a timer for a client call, fill in hours you forgot to track, and have a report ready when it’s time to bill.
 
-## ⏱️ No risk, no fun, just time tracking
-According to the philosophy described above, titra has been built to be the easiest, most convenient and modern way to track your time spent on projects. We want you to get started tracking your time as fast and with the least distractions as possible. After tracking your time, the second most important aspect is the ability to report and export your tracked time efficiently.
+**[▶ Try the demo](https://app.titra.io/try)** (no account needed) · [Install with Docker Compose](https://wiki.titra.io/books/deployment/page/docker-guide) · [REST API reference](https://titraio.github.io/titra/)
 
-## 🚀 Blazing fast
-Track your important project tasks in less than 10 seconds from login to done so you an focus on more important things.
+[![Latest release](https://img.shields.io/github/v/release/titraio/titra.svg)](https://github.com/titraio/titra/releases) [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-titraio%2Ftitra-blue)](https://hub.docker.com/r/titraio/titra)
 
-![titra_track_time](https://github.com/titraio/titra/assets/11456790/c22d850e-d9de-4452-b9e0-a029d35acd89)
+## ⏱️ From timer to project report
 
-This is possible because we care a lot about performance and data sent over the wire, but you don't have to trust us on this one - just run a lighthouse audit to confirm the [performance score](https://github.com/titraio/titra/assets/11456790/84f26959-0000-40d4-a85c-4e968b1237f2) of 💯
+![Demo: recording time for a project and task in titra](https://github.com/titraio/titra/assets/11456790/c22d850e-d9de-4452-b9e0-a029d35acd89)
 
-## 👀 Try it!
-We are providing a hosted version of titra free of charge at [app.titra.io](https://app.titra.io). Create an account in seconds and start tracking your time!
+[Open the animated demo GIF](https://github.com/titraio/titra/assets/11456790/c22d850e-d9de-4452-b9e0-a029d35acd89)
 
-There is no better time to get started, titra just got a dark mode 🌑 and it is 🔥!
+- **Log the work.** Run a timer or enter hours manually against a project and task.
+- **See where the hours went.** Filter reports by project, customer, team member or date range. Separate billable from non-billable time.
+- **Send the numbers.** Export to CSV or Excel, or share a customer dashboard with optional password protection.
 
-## 🐳 Running with Docker Compose
-Here is a one-line example on how to get started with titra locally if you have [docker-compose](https://docs.docker.com/compose/) installed:
-```
-curl -L https://raw.githubusercontent.com/titraio/titra/refs/heads/master/docker-compose.yml | ROOT_URL=http://localhost:3000 docker-compose -f - up
-```
+## 🔌 REST API and integrations
 
-This will pull in the latest titra release and spin up a local Mongodb instance in the latest version supported and link them together.
-Congratulations! titra should now be up and running at http://localhost:3000
+- **Bring project hours into your own tools.** Use the [REST API](https://titraio.github.io/titra/) to create and retrieve time entries, start and stop timers, or work with projects and tasks from scripts.
+- **Keep planning in Wekan.** [Connect a Wekan board to a titra project](https://wiki.titra.io/books/deployment/page/wekan-integration) and pick a card when you log time.
 
-## 🚚 Deploy on DigitalOcean
-titra is available in the [DigitalOcean Marketplace](https://marketplace.digitalocean.com/apps/titra?refcode=bc1d2516c8d2) for easy 1-click deployment of droplets. Get started below:
+## 🐳 Self-host with Docker Compose
 
-[![do-btn-blue](https://user-images.githubusercontent.com/11456790/74553033-c9399f80-4f56-11ea-9f9f-6f1ac4af50ce.png)](https://marketplace.digitalocean.com/apps/titra?refcode=bc1d2516c8d2&action=deploy)
+The [Docker Compose guide](https://wiki.titra.io/books/deployment/page/docker-guide) gets titra running with MongoDB and persistent storage. The official [`titraio/titra` image](https://hub.docker.com/r/titraio/titra) is available for AMD64 and ARM64.
 
+Already self-hosting titra? Use the [Docker update guide](https://wiki.titra.io/books/deployment/page/update-an-existing-titra-instance-docker) to update your existing instance.
 
-## 📚 Documentation and more
-Checkout our [wiki](https://wiki.titra.io) for best practices and to learn how to setup interfaces with external tools like Wekan.
+## 📚 Documentation and community
 
-
+- [Project website](https://titra.io/) · [User guide](https://wiki.titra.io/books/how-to-use-titra) · [German user guide](https://wiki.titra.io/books/titra-verwenden-deutsch)
+- [GitHub Discussions](https://github.com/titraio/titra/discussions) for questions and ideas · [GitHub Issues](https://github.com/titraio/titra/issues) for bug reports
+- Licensed under the [GNU Affero General Public License v3](LICENSE).
 
 Built with ❤️ in 🇦🇹
