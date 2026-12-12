@@ -356,6 +356,9 @@
     "addTask": "Tätigkeit hinzufügen"
   },
   "details": {
+    "printReport": "Drucken / PDF",
+    "printTitle": "Projektstundenbericht",
+    "printUnavailable": "Der Bericht konnte nicht zum Drucken vorbereitet werden. Prüfe die Filter und versuche es erneut.",
     "filter": "Filter",
     "detailed": "Detailliert",
     "daily": "Tage",

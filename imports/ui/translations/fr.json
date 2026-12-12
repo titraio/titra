@@ -356,6 +356,9 @@
     "addTask": "Add task"
   },
   "details": {
+    "printReport": "Imprimer / PDF",
+    "printTitle": "Rapport des heures du projet",
+    "printUnavailable": "Impossible de préparer le rapport pour impression. Vérifiez les filtres et réessayez.",
     "filter": "Filtre",
     "detailed": "Détaillé",
     "daily": "Journalier",
