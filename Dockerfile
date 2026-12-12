@@ -31,8 +31,9 @@ RUN apk --no-cache add \
 	python3
 COPY --from=builder /build/*.tar.gz /app/bundle.tar.gz
 WORKDIR /app/
-RUN tar xvzf bundle.tar.gz
-RUN cd /app/bundle/programs/server && npm ci --silent --prefer-offline --no-audit --omit=dev
+RUN tar xzf bundle.tar.gz
+# Meteor can generate a package.json that is newer than its shrinkwrap.
+RUN cd /app/bundle/programs/server && npm install --prefer-offline --no-audit --omit=dev
 RUN rm -rf /app/bundle/programs/server/npm/node_modules/meteor/babel-compiler/node_modules/typescript
 RUN rm -rf /app/bundle/programs/server/npm/node_modules/meteor/babel-compiler/node_modules/@babel
 RUN rm -rf /app/bundle/programs/server/npm/node_modules/@neovici/nullxlsx/cc-test-reporter

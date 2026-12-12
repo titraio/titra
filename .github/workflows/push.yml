@@ -3,6 +3,12 @@ name: Release
 on:
   push:
     branches: [master]
+  workflow_dispatch:
+    inputs:
+      release_commit:
+        description: Full master commit SHA that introduced the unpublished version
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +25,8 @@ jobs:
     outputs:
       new_version: ${{ steps.version.outputs.new_version }}
       tag: v${{ steps.version.outputs.version }}
+      base_sha: ${{ steps.version.outputs.base_sha }}
+      notes_sha: ${{ steps.version.outputs.notes_sha }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,6 +35,7 @@ jobs:
       - id: version
         env:
           BASE_SHA: ${{ github.event.before }}
+          RELEASE_COMMIT: ${{ inputs.release_commit }}
         run: node .github/release-version.cjs
 
   server-tests:
@@ -95,7 +104,8 @@ jobs:
       group: titra-release-master
       cancel-in-progress: false
     env:
-      BASE_SHA: ${{ github.event.before }}
+      BASE_SHA: ${{ needs.version.outputs.base_sha }}
+      RELEASE_NOTES_SHA: ${{ needs.version.outputs.notes_sha }}
       RELEASE_RECHECK: 'true'
       RELEASE_TAG: ${{ needs.version.outputs.tag }}
     steps:
@@ -166,13 +176,16 @@ jobs:
           bash .github/docker-release.sh verify kromit/titra "$RELEASE_TAG" "$RELEASE_STATE"
           node .github/release-version.cjs
 
+      - name: Read release notes from the version commit
+        run: git show --no-patch --format=%B "$RELEASE_NOTES_SHA" > "$RUNNER_TEMP/titra-release-notes.md"
+
       - name: Create GitHub release after both latest images are verified
         uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
         with:
           token: ${{ github.token }}
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          body: ${{ github.event.head_commit.message }}
+          body_path: ${{ runner.temp }}/titra-release-notes.md
           draft: false
           prerelease: false
           make_latest: true

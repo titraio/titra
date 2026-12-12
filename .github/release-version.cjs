@@ -40,10 +40,21 @@ function versionAt(commit) {
 }
 
 function run() {
-  const { BASE_SHA, GITHUB_OUTPUT, RELEASE_RECHECK } = process.env
+  const { BASE_SHA, GITHUB_OUTPUT, RELEASE_RECHECK, RELEASE_COMMIT } = process.env
   const head = git('rev-parse', 'HEAD')
   const version = versionAt(head)
-  const previous = versionAt(BASE_SHA)
+  let base = BASE_SHA
+  const notesCommit = RELEASE_COMMIT || head
+  if (RELEASE_COMMIT) {
+    if (!sha.test(RELEASE_COMMIT) || git('merge-base', head, RELEASE_COMMIT) !== RELEASE_COMMIT) {
+      throw new Error('Release commit must be an ancestor of the selected master commit')
+    }
+    base = git('rev-parse', RELEASE_COMMIT + '^1')
+    if (versionAt(RELEASE_COMMIT) !== version || compare(version, versionAt(base)) <= 0) {
+      throw new Error('Release commit must introduce the current package version')
+    }
+  }
+  const previous = versionAt(base)
   // Recheck the latest branch version before publication, not its SHA: subsequent
   // non-release commits with the same version must not cancel an in-flight release.
   if (RELEASE_RECHECK === 'true') {
@@ -59,7 +70,7 @@ function run() {
   if (RELEASE_RECHECK === 'true' && !shouldRelease) {
     throw new Error('The version is no longer new')
   }
-  appendFileSync(GITHUB_OUTPUT, `version=${version}\nnew_version=${shouldRelease}\n`)
+  appendFileSync(GITHUB_OUTPUT, `version=${version}\nnew_version=${shouldRelease}\nbase_sha=${base}\nnotes_sha=${notesCommit}\n`)
 }
 
 if (require.main === module) run()
