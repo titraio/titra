@@ -13,7 +13,6 @@ import {
   getGlobalSetting,
   timeInUserUnit,
   getUserTimeUnitVerbose,
-  waitForElement,
 } from '../../../utils/frontend_helpers'
 import './dashboard.html'
 import Timecards from '../../../api/timecards/timecards'
@@ -61,6 +60,14 @@ function timeUnitHelper() {
   }
   return t('globals.hour_plural')
 }
+// Visitor input narrows the existing dashboard subscription; it never changes the
+// server's share or the owner’s configured date range.
+function visibleTimecards(instance) {
+  const filter = instance.visitorDateRange.get()
+  const date = filter?.dashboardId === FlowRouter.getParam('_id') ? filter?.date : null
+  return Timecards.find(date ? { date } : {}, { sort: { date: 1 } })
+}
+
 Template.dashboard.onCreated(function dashboardCreated() {
   let handle
   let handleDetails = null
@@ -72,6 +79,7 @@ Template.dashboard.onCreated(function dashboardCreated() {
   this.isAuthenticated   = new ReactiveVar(null);
   this.password          = new ReactiveVar(null);
   this.totalHours        = new ReactiveVar(0)
+  this.visitorDateRange  = new ReactiveVar(null)
 
   dayjs.extend(utc)
   dayjs.extend(customParseFormat)
@@ -191,98 +199,73 @@ Template.dashboard.onCreated(function dashboardCreated() {
   })
 })
 
-Template.dashboard.onRendered(() => {
-  const templateInstance = Template.instance()
-  templateInstance.autorun(() => {
-    if (templateInstance.subscriptionsReady() && Timecards.find().fetch().length > 0) {
-      window.requestAnimationFrame(() => {
-        import('frappe-charts').then(async (chartModule) => {
-          const { Chart } = chartModule
-          let temphours = 0
-          templateInstance.totalHours.set(0)
-          const taskmap = new Map()
-          const datemap = new Map()
-          const precision = getUserSetting('precision')
-          for (const timecard of Timecards.find({}, { sort: { date: 1 } }).fetch()) {
-            const emojifiedTask = await emojify(timecard.task)
-            taskmap.set(
-              $('<span>').text(emojifiedTask).html(),
-              taskmap.get(timecard.task)
-                ? Number(taskmap.get(timecard.task) + Number(timeInUnitHelper(timecard.hours)))
-                : Number(timeInUnitHelper(timecard.hours)),
-            )
-            datemap.set(
-              dayjs.utc(timecard.date).format('DDMMYYYY'),
-              datemap.get(dayjs.utc(timecard.date).format('DDMMYYYY'))
-                ? Number(Number(datemap.get(dayjs(timecard.date).format('DDMMYYYY'))) + Number(timeInUnitHelper(timecard.hours)))
-                : Number(timeInUnitHelper(timecard.hours)),
-            )
-            temphours += timecard.hours
-          }
-          templateInstance.totalHours.set(temphours)
-          if (!templateInstance.view.isDestroyed) {
-            waitForElement(templateInstance, '.js-linechart-container').then((linechartContainer) => {
-              if (templateInstance.linechart) {
-                templateInstance.linechart.destroy()
-              }
-              templateInstance.linechart = new Chart(linechartContainer, {
-                type: 'bar',
-                colors: ['#009688'],
-                data: {
-                  labels: [...datemap.keys()].map((value) => dayjs.utc(value, 'DDMMYYYY').format(getGlobalSetting('dateformat'))),
-                  datasets: [{
-                    values: [...datemap.values()],
-                  }],
-                },
-                barOptions: {
-                  spaceRatio: 0.2, // default: 1
-                },
-                tooltipOptions: {
-                  formatTooltipY: (value) => `${Number(value).toFixed(precision)} ${timeUnitHelper()}`,
-                },
-              })
-            })
-            waitForElement(templateInstance, '.js-piechart-container').then((piechartContainer) => {
-              if (templateInstance.piechart) {
-                templateInstance.piechart.destroy()
-              }
-              templateInstance.piechart = new Chart(piechartContainer, {
-                type: 'pie',
-                colors: randomColor({ hue: '#455A64', luminosity: 'dark', count: taskmap.size }),
-                maxSlices: 6,
-                data: {
-                  labels: [...taskmap.keys()],
-                  datasets: [{
-                    values: [...taskmap.values()],
-                  }],
-                },
-                tooltipOptions: {
-                  formatTooltipY: (value) => `${value} ${getUserSetting('timeunit') === 'd' ? t('globals.day_plural') : t('globals.hour_plural')}`,
-                },
-              })
-            })
-          }
-        })
+Template.dashboard.onRendered(function dashboardRendered() {
+  const templateInstance = this
+  let revision = 0
+  templateInstance.autorun((computation) => {
+    const renderRevision = ++revision
+    const timecards = templateInstance.subscriptionsReady()
+      ? visibleTimecards(templateInstance).fetch()
+      : []
+    const precision = getUserSetting('precision')
+    templateInstance.totalHours.set(timecards.reduce((sum, timecard) => sum + timecard.hours, 0))
+
+    window.requestAnimationFrame(async () => {
+      if (computation.invalidated || computation.stopped || renderRevision !== revision) return
+      const lineContainer = templateInstance.find('.js-linechart-container')
+      const pieContainer = templateInstance.find('.js-piechart-container')
+      if (!lineContainer || !pieContainer) return
+      templateInstance.linechart?.destroy()
+      templateInstance.piechart?.destroy()
+      templateInstance.linechart = null
+      templateInstance.piechart = null
+      lineContainer.replaceChildren()
+      pieContainer.replaceChildren()
+      if (!timecards.length) return
+
+      const { Chart } = await import('frappe-charts')
+      const taskmap = new Map()
+      const datemap = new Map()
+      for (const timecard of timecards) {
+        const task = $('<span>').text(await emojify(timecard.task)).html()
+        const date = dayjs.utc(timecard.date).format('DDMMYYYY')
+        const hours = Number(timeInUnitHelper(timecard.hours))
+        taskmap.set(task, (taskmap.get(task) ?? 0) + hours)
+        datemap.set(date, (datemap.get(date) ?? 0) + hours)
+      }
+      if (computation.invalidated || computation.stopped || renderRevision !== revision) return
+
+      // Frappe's SVG animation can race resize redraws while the range changes.
+      templateInstance.linechart = new Chart(lineContainer, {
+        type: 'bar',
+        animate: false,
+        colors: ['#009688'],
+        data: {
+          labels: [...datemap.keys()].map((value) => dayjs.utc(value, 'DDMMYYYY').format(getGlobalSetting('dateformat'))),
+          datasets: [{ values: [...datemap.values()] }],
+        },
+        barOptions: { spaceRatio: 0.2 },
+        tooltipOptions: {
+          formatTooltipY: (value) => `${Number(value).toFixed(precision)} ${timeUnitHelper()}`,
+        },
       })
-    } else {
-      if (templateInstance.linechart) {
-        waitForElement(templateInstance, '.js-linechart-container').then((linechartContainer) => {
-          templateInstance.linechart.destroy()
-          linechartContainer.innerHTML = ''
-        })
-      }
-      if (templateInstance.piechart) {
-        waitForElement(templateInstance, '.js-piechart-container').then((piechartContainer) => {
-          templateInstance.piechart.destroy()
-          piechartContainer.innerHTML = ''
-        })
-      }
-    }
+      templateInstance.piechart = new Chart(pieContainer, {
+        type: 'pie',
+        animate: false,
+        colors: randomColor({ hue: '#455A64', luminosity: 'dark', count: taskmap.size }),
+        maxSlices: 6,
+        data: { labels: [...taskmap.keys()], datasets: [{ values: [...taskmap.values()] }] },
+        tooltipOptions: { formatTooltipY: (value) => `${value} ${timeUnitHelper()}` },
+      })
+    })
   })
 })
 
 Template.dashboard.helpers({
-  timecards: () => (Timecards.find().fetch().length > 0 ? Timecards.find() : false),
+  timecards: () => {
+    const cursor = visibleTimecards(Template.instance())
+    return cursor.count() ? cursor : false
+  },
   projectName: () => (Projects.findOne() ? Projects.findOne().name : false),
   formatDate: (date) => dayjs.utc(date).format(getGlobalSetting('dateformatVerbose')),
   period: () => periodToString(Dashboards.findOne().timePeriod),
@@ -331,22 +314,39 @@ Template.dashboard.helpers({
 })
 
 Template.dashboard.events({
+  'input .js-dashboard-date-range input'(event, tpl) {
+    tpl.find('.js-dashboard-date-end').setCustomValidity('')
+  },
+  'submit .js-dashboard-date-range'(event, tpl) {
+    event.preventDefault()
+    const start = tpl.find('.js-dashboard-date-start').valueAsDate
+    const endInput = tpl.find('.js-dashboard-date-end')
+    const end = endInput.valueAsDate
+    if (start && end && start > end) {
+      endInput.setCustomValidity(t('overview.endDate') + ' ≥ ' + t('overview.startDate'))
+      endInput.reportValidity()
+      return
+    }
+
+    const date = {}
+    if (start) date.$gte = start
+    if (end) {
+      end.setUTCDate(end.getUTCDate() + 1)
+      date.$lt = end
+    }
+    tpl.visitorDateRange.set({ dashboardId: FlowRouter.getParam('_id'), date: (start || end) ? date : null })
+  },
+  'reset .js-dashboard-date-range'(event, tpl) {
+    tpl.find('.js-dashboard-date-end').setCustomValidity('')
+    tpl.visitorDateRange.set(null)
+  },
   'click #pwSubmit'(e, tpl) {
     const password = tpl.find('#pwInput').value.trim();
     tpl.password.set(password);
   }
 });
 
-Template.dashboard.onDestroyed(() => {
-  const templateInstance = Template.instance()
-  if (templateInstance.linechart) {
-    waitForElement(templateInstance, '.js-linechart-container').then(() => {
-      templateInstance.linechart.destroy()
-    })
-  }
-  if (templateInstance.piechart) {
-    waitForElement(templateInstance, '.js-piechart-container').then(() => {
-      templateInstance.piechart.destroy()
-    })
-  }
+Template.dashboard.onDestroyed(function dashboardDestroyed() {
+  this.linechart?.destroy()
+  this.piechart?.destroy()
 })
