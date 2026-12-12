@@ -166,7 +166,7 @@
       "errorsImportFailed": "导入数据失败。",
       "generalNoData": "没有数据可以显示。",
       "removeFile": {
-        "title": null
+        "title": "移除文件"
       }
     },
     "gitlab_integration": "GitLab集成",
@@ -475,6 +475,9 @@
     "extensionAlreadyLaunched": "The extension is already running."
   },
   "login": {
+    "ldap_authentication_failed": "LDAP 登录失败。请检查登录凭据。",
+    "ldap_account_conflict": "匹配的 titra 账户已存在。请联系管理员。",
+    "ldap_missing_email": "缺少用于创建账户的电子邮件地址。请联系管理员。",
     "400": "登录失败，请重试",
     "403": "登录失败，请检查用户名或密码",
     "password": "密码",

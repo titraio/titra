@@ -151,7 +151,9 @@
       "hoursExample": "8, 4.5",
       "title": "Import CSV Data",
       "chooseFile": "Choose File",
-      "removeFile.title": "Remove File",
+      "removeFile": {
+        "title": "Remove file"
+      },
       "parsing": "Parsing...",
       "parseCSV": "Parse CSV",
       "previewData": "CSV Data - Preview",
@@ -471,6 +473,9 @@
     "unknown_error": "An unknown error occurred."
   },
   "login": {
+    "ldap_authentication_failed": "LDAP sign-in failed. Check your credentials.",
+    "ldap_account_conflict": "A matching titra account already exists. Contact your administrator.",
+    "ldap_missing_email": "No email address is available to create your account. Contact your administrator.",
     "400": "Login failed, please try again.",
     "403": "Login failed, please check your credentials.",
     "password": "Password",

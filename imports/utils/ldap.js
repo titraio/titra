@@ -3,6 +3,7 @@ import { SHA256 } from 'meteor/sha'
 import util from 'util'
 import { getGlobalSettingAsync } from './server_method_helpers'
 import { debugLog } from './debugLog'
+import { ldapLoginErrorCode, ldapLoginErrorReason } from './ldapLoginErrors.js'
 
 class LDAP {
   constructor() {
@@ -632,7 +633,7 @@ getGlobalSettingAsync('enableLDAP').then((ldapEnabled) => {
           return fallbackDefaultAccountSystem(self, loginRequest.username, loginRequest.ldapPass)
         }
 
-        throw new Meteor.Error('LDAP-login-error', `LDAP Authentication failed with provided username [${loginRequest.username}]`)
+        throw new Meteor.Error(ldapLoginErrorCode, 'LDAP authentication failed.', ldapLoginErrorReason.authenticationFailed)
       }
 
       // Look to see if user already exists
@@ -719,7 +720,7 @@ getGlobalSettingAsync('enableLDAP').then((ldapEnabled) => {
       if (user) {
         if (user.authenticationMethod !== 'ldap' && LDAP.getSettings('LDAP_MERGE_EXISTING_USERS') !== true) {
           debugLog('User exists without "authenticationMethod : ldap"')
-          throw new Meteor.Error('LDAP-login-error', 'LDAP Authentication succeded, but there\'s already a matching titra account in MongoDB')
+          throw new Meteor.Error(ldapLoginErrorCode, 'A matching titra account already exists.', ldapLoginErrorReason.accountConflict)
         }
 
         debugLog('Logging user')
@@ -998,7 +999,7 @@ async function addLdapUser(ldapUser, username, password) {
   } else if (LDAP.getSettings('LDAP_DEFAULT_DOMAIN') !== '') {
     userObject.email = `${username || uniqueId.value}@${LDAP.getSettings('LDAP_DEFAULT_DOMAIN')}`
   } else {
-    const error = new Meteor.Error('LDAP-login-error', 'LDAP Authentication succeded, there is no email to create an account. Have you tried setting your Default Domain in LDAP Settings?')
+    const error = new Meteor.Error(ldapLoginErrorCode, 'No email address is available to create the account.', ldapLoginErrorReason.missingEmail)
     debugLog(error)
     throw error
   }
