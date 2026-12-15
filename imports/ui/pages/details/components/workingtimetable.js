@@ -8,9 +8,9 @@ import {
   addToolTipToTableCell,
   getGlobalSetting,
   numberWithUserPrecision,
-  getUserSetting,
   waitForElement,
 } from '../../../../utils/frontend_helpers'
+import getCustomReportDates from './reportdates.js'
 import './workingtimetable.html'
 import './pagination.js'
 import './limitpicker.js'
@@ -34,10 +34,7 @@ Template.workingtimetable.onCreated(function workingtimetableCreated() {
         page: Number(FlowRouter.getQueryParam('page')),
       }
       if (this.data?.period.get() === 'custom') {
-        methodParameters.dates = {
-          startDate: getUserSetting('customStartDate') ? getUserSetting('customStartDate') : dayjs.utc().startOf('month').toDate(),
-          endDate: getUserSetting('customEndDate') ? getUserSetting('customEndDate') : dayjs.utc().toDate(),
-        }
+        methodParameters.dates = getCustomReportDates()
       }
       Meteor.call('getWorkingHoursForPeriod', methodParameters, (error, result) => {
         if (error) {
