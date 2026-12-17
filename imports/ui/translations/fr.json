@@ -444,6 +444,7 @@
     "project_update_success": "Projet mis à jour",
     "project_create_success": "Projet créé",
     "project_delete_success": "Projet supprimé",
+    "project_delete_has_time_entries": "Ce projet contient des saisies de temps et ne peut pas être supprimé. Archivez-le plutôt.",
     "project_archive_success": "Projet archivé",
     "project_restore_success": "Projet restoré",
     "settings_saved_success": "Réglages sauvegardés",
