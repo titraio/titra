@@ -275,9 +275,8 @@ const createProject = new ValidatedMethod({
  * Delete a project by ID
  * @param {Object} options
  * @param {String} options.projectId - The ID of the project to delete
- * @throws {Meteor.Error} If the project is not found or the user does not have
- * permission to delete the project
- * @return {undefined}
+ * @throws {Meteor.Error} If the project still has time entries
+ * @return {Promise<boolean>} True when deletion succeeds or the project is not accessible
  */
 const deleteProject = new ValidatedMethod({
   name: 'deleteProject',
@@ -288,10 +287,16 @@ const deleteProject = new ValidatedMethod({
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({ projectId }) {
-    await Projects.removeAsync({
+    const selector = {
       $or: [{ userId: this.userId }, { admins: { $in: [this.userId] } }],
       _id: projectId,
-    })
+    }
+    const project = await Projects.findOneAsync(selector, { fields: { _id: 1 } })
+    if (!project) return true
+    if (await Timecards.findOneAsync({ projectId }, { fields: { _id: 1 } })) {
+      throw new Meteor.Error('project-has-time-entries', 'This project has time entries and cannot be deleted. Archive it instead.')
+    }
+    await Projects.removeAsync(selector)
     return true
   },
 })
