@@ -719,8 +719,13 @@ Template.detailtimetable.events({
   },
   'mouseup .dt-cell--header > .dt-cell__content': (event, templateInstance) => {
     event.preventDefault()
-    window.setTimeout(() => {
-      templateInstance.datatable.setDimensions()
+    const datatable = templateInstance.datatable
+    if (!datatable) return
+    window.clearTimeout(templateInstance.resizeTimeout)
+    templateInstance.resizeTimeout = window.setTimeout(() => {
+      templateInstance.resizeTimeout = undefined
+      if (templateInstance.datatable !== datatable) return
+      datatable.setDimensions()
       templateInstance.$('.dt-scrollable').height(`${parseInt(document.querySelector('.dt-row.vrow:last-of-type')?.style.top, 10) + 40}px`)
     }, 100)
   },
@@ -736,7 +741,9 @@ Template.detailtimetable.events({
     })
   },
 })
-Template.detailtimetable.onDestroyed(() => {
+Template.detailtimetable.onDestroyed(function detailtimetableDestroyed() {
+  window.clearTimeout(this.resizeTimeout)
+  this.resizeTimeout = undefined
   FlowRouter.setQueryParams({ page: null })
   try {
     Template.instance().datatable?.destroy()
