@@ -214,8 +214,13 @@ Template.projectTasks.onRendered(() => {
           })
         })
       } else {
-        window.requestAnimationFrame(() => {
-          templateInstance.datatable.refresh(data, columns)
+        const datatable = templateInstance.datatable
+        if (templateInstance.datatableRefreshFrame !== undefined) {
+          window.cancelAnimationFrame(templateInstance.datatableRefreshFrame)
+        }
+        templateInstance.datatableRefreshFrame = window.requestAnimationFrame(() => {
+          templateInstance.datatableRefreshFrame = undefined
+          if (templateInstance.datatable === datatable) datatable.refresh(data, columns)
         })
       }
       const ganttTasks = tasks.fetch()?.map((task) => (
@@ -286,6 +291,10 @@ Template.projectTasks.events({
 
 Template.projectTasks.onDestroyed(() => {
   const templateInstance = Template.instance()
+  if (templateInstance.datatableRefreshFrame !== undefined) {
+    window.cancelAnimationFrame(templateInstance.datatableRefreshFrame)
+    templateInstance.datatableRefreshFrame = undefined
+  }
   window.removeEventListener('resize', templateInstance.ganttResizeHandler)
   templateInstance.ganttElement?.removeEventListener('click', templateInstance.preventTodayButtonSubmit)
   try {

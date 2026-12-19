@@ -112,7 +112,11 @@ Template.projectlist.events({
         if (!error) {
           showToast(t('notifications.project_delete_success'))
         } else {
-          console.error(error)
+          if (error.error === 'project-has-time-entries') {
+            showToast(t('notifications.project_delete_has_time_entries'))
+          } else {
+            console.error(error)
+          }
         }
       })
     }

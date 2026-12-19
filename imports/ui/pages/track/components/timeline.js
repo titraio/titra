@@ -90,19 +90,28 @@ Template.timeline.helpers({
 Template.timeline.onRendered(() => {
   document.querySelector(`[data-date="${dayjs.utc().format(getGlobalSetting('weekviewDateFormat'))}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
   const templateInstance = Template.instance()
+  const observeStartAfter = (delay) => {
+    Meteor.clearTimeout(templateInstance.startObserverTimer)
+    templateInstance.startObserverTimer = Meteor.setTimeout(() => {
+      templateInstance.startObserverTimer = undefined
+      if (templateInstance.view.isDestroyed) return
+      const firstRow = templateInstance.$('tbody tr:first-child')[0]
+      if (firstRow) templateInstance.startObserver.observe(firstRow)
+    }, delay)
+  }
   templateInstance.startObserver = new IntersectionObserver((entries) => {
+    if (templateInstance.view.isDestroyed) return
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
         templateInstance.startDate.set(templateInstance.startDate.get().subtract(1, 'week'))
         templateInstance.startObserver.unobserve(entry.target)
         templateInstance.$('tbody tr:nth-child(2)')[0].scrollIntoView()
-        Meteor.setTimeout(() => {
-          templateInstance.startObserver.observe(templateInstance.$('tbody tr:first-child')[0])
-        }, 500)
+        observeStartAfter(500)
       }
     })
   }, { threshold: 1 })
   templateInstance.endObserver = new IntersectionObserver((entries) => {
+    if (templateInstance.view.isDestroyed) return
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
         templateInstance.endDate.set(templateInstance.endDate.get().add(1, 'week'))
@@ -112,9 +121,13 @@ Template.timeline.onRendered(() => {
     })
   }, { threshold: 1 })
   templateInstance.endObserver.observe(templateInstance.$('tbody tr:last-child')[0])
-  Meteor.setTimeout(() => {
-    templateInstance.startObserver.observe(templateInstance.$('tbody tr:first-child')[0])
-  }, 1000)
+  observeStartAfter(1000)
+})
+
+Template.timeline.onDestroyed(function () {
+  Meteor.clearTimeout(this.startObserverTimer)
+  this.startObserver?.disconnect()
+  this.endObserver?.disconnect()
 })
 
 Template.timeline.events({

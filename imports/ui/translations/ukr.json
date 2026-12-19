@@ -444,6 +444,7 @@
     "project_update_success": "Проект оновлено",
     "project_create_success": "Проект створено",
     "project_delete_success": "Проект видалено",
+    "project_delete_has_time_entries": "Цей проєкт містить записи часу, тому його не можна видалити. Натомість архівуйте його.",
     "project_archive_success": "Проект архівовано",
     "project_restore_success": "Проект відновлено",
     "settings_saved_success": "Налаштування збережені",
