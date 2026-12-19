@@ -1,4 +1,4 @@
-FROM node:26.13 AS builder
+FROM node:26.15.1 AS builder
 ENV METEOR_ALLOW_SUPERUSER=true
 WORKDIR /app/
 COPY .meteor/release ./.meteor/release
@@ -23,7 +23,7 @@ ENV DISABLE_CLIENT_STATS true
 ENV METEOR_DISABLE_OPTIMISTIC_CACHING 1
 RUN meteor build /build/ --server-only
 
-FROM node:26.13-alpine AS bundle-deps
+FROM node:26.15.1-alpine AS bundle-deps
 RUN apk --no-cache add \
 	bash \
 	g++ \
@@ -43,7 +43,7 @@ RUN rm -rf /app/bundle/programs/server/npm/node_modules/moment/src/locale
 RUN find /app/bundle/programs/server/npm/node_modules/astronomia/data/ -type f -not -name "deltat.js" -or -name "vsop87Bearth.js" -delete
 RUN find /app/bundle/programs/server/npm/node_modules/astronomia/lib/data/ -type f -not -name "deltat.js" -or -name "vsop87Bearth.js" -delete
 
-FROM node:26.13-alpine
+FROM node:26.15.1-alpine
 RUN apk --no-cache add \
 	bash \
 	ca-certificates
