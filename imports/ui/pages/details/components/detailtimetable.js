@@ -21,6 +21,7 @@ import {
 import { projectResources } from '../../../../api/users/users.js'
 import Projects from '../../../../api/projects/projects'
 import { buildDetailedTimeEntriesForPeriodSelectorAsync } from '../../../../utils/server_method_helpers'
+import getCustomReportDates from './reportdates.js'
 import './detailtimetable.html'
 import './pagination.js'
 import './limitpicker.js'
@@ -112,10 +113,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
           filters: this.filters.get(),
         }
         if (this.data?.period.get() === 'custom') {
-          subscriptionParameters.dates = {
-            startDate: getUserSetting('customStartDate') ? getUserSetting('customStartDate') : dayjs.utc().startOf('month').toDate(), // Ensure consistent timezone usage
-            endDate: getUserSetting('customEndDate') ? getUserSetting('customEndDate') : dayjs.utc().toDate(), // Ensure consistent timezone usage
-          }
+          subscriptionParameters.dates = getCustomReportDates()
         }
         this.detailedEntriesPeriodCountHandle = this.subscribe('getDetailedTimeEntriesForPeriodCount', subscriptionParameters)
         this.detailedTimeEntriesForPeriodHandle = this.subscribe('getDetailedTimeEntriesForPeriod', subscriptionParameters)
@@ -132,10 +130,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
         search: this.search.get(),
         customer: this.data?.customer.get(),
         period: this.data?.period.get(),
-        dates: {
-          startDate: getUserSetting('customStartDate') ? getUserSetting('customStartDate') : dayjs.utc().startOf('month').toDate(), // Ensure consistent timezone usage
-          endDate: getUserSetting('customEndDate') ? getUserSetting('customEndDate') : dayjs.utc().toDate(), // Ensure consistent timezone usage
-        },
+        dates: getCustomReportDates(),
         userId: this.data?.resource.get(),
         limit: this.data?.limit.get(),
         page: Number(FlowRouter.getQueryParam('page')),
