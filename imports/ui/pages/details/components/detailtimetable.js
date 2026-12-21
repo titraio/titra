@@ -21,7 +21,7 @@ import {
 import { projectResources } from '../../../../api/users/users.js'
 import Projects from '../../../../api/projects/projects'
 import { buildDetailedTimeEntriesForPeriodSelectorAsync } from '../../../../utils/server_method_helpers'
-import getCustomReportDates from './reportdates.js'
+import getCustomReportDates from '../../../../utils/reportdates.js'
 import './detailtimetable.html'
 import './pagination.js'
 import './limitpicker.js'

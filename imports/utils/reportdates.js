@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
-import { getUserSetting } from '../../../../utils/frontend_helpers'
+import { getUserSetting } from './frontend_helpers'
 
 dayjs.extend(utc)
 

@@ -10,7 +10,7 @@ import {
   numberWithUserPrecision,
   waitForElement,
 } from '../../../../utils/frontend_helpers'
-import getCustomReportDates from './reportdates.js'
+import getCustomReportDates from '../../../../utils/reportdates.js'
 import './workingtimetable.html'
 import './pagination.js'
 import './limitpicker.js'
