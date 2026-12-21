@@ -118,6 +118,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Prepare the latest release coverage badge
+        env:
+          SERVER_COVERAGE_BADGE: ${{ needs.server-tests.outputs.coverage_badge }}
+        run: |
+          test -n "$SERVER_COVERAGE_BADGE"
+          printf '%s\n' "$SERVER_COVERAGE_BADGE" > "$RUNNER_TEMP/server-api-coverage-badge.json"
+
       - name: Download both smoke-tested images
         uses: actions/download-artifact@v8
         with:
@@ -186,6 +193,8 @@ jobs:
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           body_path: ${{ runner.temp }}/titra-release-notes.md
+          files: ${{ runner.temp }}/server-api-coverage-badge.json
+          fail_on_unmatched_files: true
           draft: false
           prerelease: false
           make_latest: true
