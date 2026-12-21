@@ -4,7 +4,7 @@
       {{#if getGlobalSetting "customLogo"}}
         <a class="navbar-brand text-white mx-auto" href="{{ prefix }}/"><img src='{{getGlobalSetting "customLogo"}}' alt="titra - open source time tracking for small companies" class="d-inline-block" height="24" width="24"/></a>
       {{else}}
-        <a class="navbar-brand text-white mx-auto" href="{{ prefix }}/"><img src="{{ prefix }}/img/navbar_logo.svg" alt="titra - open source time tracking for small companies" class="d-inline-block" height="24" width="24"/></a>
+        <a class="navbar-brand text-white mx-auto" href="{{ prefix }}/"><img src="{{ prefix }}/img/{{ defaultLogo }}" alt="titra - open source time tracking for small companies" class="d-inline-block" height="24" width="24"/></a>
       {{/if}}
       {{#if currentUser}}
         <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">

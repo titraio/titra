@@ -7,12 +7,23 @@ import '../pages/track/components/timetracker.js'
 
 Template.navbar.onCreated(function navbarCreated() {
   this.displayHoursToDays = new ReactiveVar()
+  this.defaultLogo = new ReactiveVar()
+  const refreshLogo = () => {
+    const now = new Date()
+    this.defaultLogo.set(now.getMonth() === 11 ? 'navbar_logo_christmas.svg' : 'navbar_logo.svg')
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+    this.logoRefreshTimer = window.setTimeout(refreshLogo, nextMidnight - now)
+  }
+  refreshLogo()
   this.autorun(() => {
     if (Meteor.user()) {
       this.subscribe('userRoles')
     }
     this.displayHoursToDays.set(getUserSetting('timeunit'))
   })
+})
+Template.navbar.onDestroyed(function navbarDestroyed() {
+  window.clearTimeout(this.logoRefreshTimer)
 })
 Template.navbar.onRendered(function settingsRendered() {
   const templateInstance = Template.instance()
@@ -24,6 +35,7 @@ Template.navbar.onRendered(function settingsRendered() {
   })
 })
 Template.navbar.helpers({
+  defaultLogo: () => Template.instance().defaultLogo.get(),
   isRouteActive: (routename) => (FlowRouter.getRouteName() === routename ? 'active' : ''),
   displayLinkText: (routename) => (FlowRouter.getRouteName() === routename),
   avatar: () => displayUserAvatar(Meteor.user()),
