@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import { FlowRouter } from 'meteor/ostrio:flow-router-extra'
 import { saveAs } from 'file-saver'
+import getCustomReportDates from '../../../../utils/reportdates.js'
 import './dailytimetable.html'
 import './pagination.js'
 import './limitpicker.js'
@@ -9,7 +10,6 @@ import { exportSheetToXlsx } from '../../../../utils/excelExport.js'
 import {
   getGlobalSetting,
   numberWithUserPrecision,
-  getUserSetting,
   getUserTimeUnitVerbose,
   addToolTipToTableCell,
   dailyTimecardMapper,
@@ -39,10 +39,7 @@ Template.dailytimetable.onCreated(function dailytimetablecreated() {
         page: Number(FlowRouter.getQueryParam('page')),
       }
       if (this.data?.period.get() === 'custom') {
-        methodParameters.dates = {
-          startDate: getUserSetting('customStartDate') ? getUserSetting('customStartDate') : dayjs.utc().startOf('month').toDate(),
-          endDate: getUserSetting('customEndDate') ? getUserSetting('customEndDate') : dayjs.utc().toDate(),
-        }
+        methodParameters.dates = getCustomReportDates()
       }
       Meteor.call('getDailyTimecards', methodParameters, (error, result) => {
         if (error) {
