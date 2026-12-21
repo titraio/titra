@@ -169,7 +169,7 @@
       "errorsImportFailed": "Impossible d'importer les données.",
       "generalNoData": "Aucune donnée à afficher.",
       "removeFile": {
-        "title": null
+        "title": "Retirer le fichier"
       }
     }
   },
@@ -475,6 +475,9 @@
     "unknown_error": "Une erreur inconnue s'est produite. Veuillez réessayer."
   },
   "login": {
+    "ldap_authentication_failed": "La connexion LDAP a échoué. Vérifiez vos identifiants.",
+    "ldap_account_conflict": "Un compte titra correspondant existe déjà. Contactez votre administrateur.",
+    "ldap_missing_email": "Aucune adresse e-mail ne permet de créer votre compte. Contactez votre administrateur.",
     "400": "Connexion échouée, veuillez réessayer.",
     "403": "Connexion échouée, vérifiez vos identifiants.",
     "password": "Mot de passe",

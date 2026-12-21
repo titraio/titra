@@ -3,13 +3,17 @@ import { validateEmail, getGlobalSetting } from '../../utils/frontend_helpers'
 import { isOidcConfigured, disableDefaultLoginForm, isAutoLoginEnabled } from '../../utils/oidc/oidc_helper'
 import { oidcReady } from '../../utils/oidc/oidc_client'
 import { t } from '../../utils/i18n.js'
+import { ldapLoginErrorKey } from '../../utils/ldapLoginErrors.js'
 import { debugLog } from '../../utils/debugLog'
 import './signIn.html'
 
 function handleLoginResult(error, templateInstance) {
   debugLog('[OIDC] handleLoginResult called', { error, templateInstance })
   if (error) {
-    if (error.error === 403 || error.error === 400) {
+    const ldapErrorKey = ldapLoginErrorKey(error)
+    if (ldapErrorKey) {
+      templateInstance.$('.notification').text(t(ldapErrorKey))
+    } else if (error.error === 403 || error.error === 400) {
       templateInstance.$('.notification').text(t(`login.${error.error}`))
     } else {
       templateInstance.$('.notification').text(error.message)

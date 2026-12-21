@@ -88,9 +88,9 @@ Template.projectDashboards.events({
     if (window.confirm(t('administration.confirm_delete'))) {
       Meteor.call('removeDashboard', { dashboardId }, (err) => {
         if (err) {
-          showErrorToast('Could not remove dashboard: ' + (err.reason || 'Unknown error'))
+          showErrorToast(t('dashboard.removeDashboardFailed'))
         } else {
-          showToast('Dashboard removed successfully')
+          showToast(t('dashboard.removedSuccessfully'))
         }
       })
     }
