@@ -355,6 +355,10 @@ const setCustomPeriodDates = new ValidatedMethod({
  * @param {String} task - The task of the timer
  * @param {String} startTime - The start time of the timer
  * @param {Array} customFields - The custom fields of the timer
+ * @param {Date} [entryDate] - The selected booking date with optional local start time
+ * @param {String} [entryDay] - The selected calendar day in YYYY-MM-DD format
+ * @param {Number} [taskRate] - Optional rate for the time entry
+ * @param {Date} [expectedTimestamp] - Timer identity for a manual stop
  */
 const setTimer = new ValidatedMethod({
   name: 'setTimer',
@@ -365,15 +369,18 @@ const setTimer = new ValidatedMethod({
     check(args.task, Match.Maybe(String))
     check(args.startTime, Match.Maybe(String))
     check(args.customFields, Match.Maybe(Array))
+    check(args.entryDate, Match.Maybe(Date))
+    check(args.entryDay, Match.Maybe(String))
+    check(args.taskRate, Match.Maybe(Number))
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({
-    timestamp, project, task, startTime, customFields, expectedTimestamp,
+    timestamp, project, task, startTime, customFields, expectedTimestamp, entryDate, entryDay, taskRate,
   }) {
     if (!timestamp) {
       return recoverUserTimer(this.userId, expectedTimestamp)
     }
-    if (!await startUserTimer(this.userId, { timestamp: new Date(), project, task, startTime, customFields })) {
+    if (!await startUserTimer(this.userId, { timestamp: new Date(), project, task, startTime, customFields, entryDate, entryDay, taskRate })) {
       throw new Meteor.Error('timer-already-exists')
     }
   },

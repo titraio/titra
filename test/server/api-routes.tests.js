@@ -167,6 +167,32 @@ describe('Project and time entry HTTP API (server)', function () {
     assert.equal((await Meteor.users.findOneAsync(userId)).profile.timer_task, undefined)
   })
 
+  it('does not expose a recoverable duration when an overdue timer with complete context is auto-booked', async function () {
+    const rule = await Globalsettings.insertAsync({ name: 'timeEntryRule', value: 'return true' })
+    const limit = await Globalsettings.insertAsync({ name: 'timerAutoStopHours', value: 2 })
+    try {
+      const started = new Date(Date.now() - 3 * 3600000)
+      await Meteor.users.updateAsync(userId, { $set: {
+        'profile.timer': started, 'profile.timer_project': ownProject, 'profile.timer_task': 'Auto fixture',
+        'profile.timer_entry_date': new Date('2026-02-10T00:00:00Z'), 'profile.timer_entry_day': '2026-02-10',
+      } })
+      const current = await request('/timer/get/')
+      assert.equal(current.status, 500)
+      assert.equal(current.payload, undefined)
+      const stopped = await request('/timer/stop/', { body: {} })
+      assert.equal(stopped.status, 500)
+      assert.match(stopped.message, /automatically booked/)
+      assert.equal(stopped.payload, undefined)
+      assert.equal((await request('/timer/stop/', { body: {} })).status, 500)
+      const cards = await Timecards.find({ userId, projectId: ownProject }).fetchAsync()
+      assert.equal(cards.length, 1)
+      assert.equal(cards[0].hours, 2)
+      assert.equal(cards[0].task, 'Auto fixture')
+    } finally {
+      await Globalsettings.removeAsync({ _id: { $in: [rule, limit] } })
+    }
+  })
+
   it('creates a project task and reports planned time versus actuals', async function () {
     const day = '2026-02-10T00:00:00.000Z'
     const result = await request('/project/task/create/', {

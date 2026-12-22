@@ -17,7 +17,7 @@
           {{#if timerAutoStopped}}<i class="fa fa-check"></i>{{else}}<i class="fa fa-stop text-body"></i>{{/if}}
         </button>
       </div>
-      {{#if timerAutoStopped}}<small class="text-body-secondary">{{t "tracktime.timer_auto_stopped"}}<br>{{t "tracktime.start_time"}}: {{timerStartedAt}}</small>{{/if}}
+      {{#if timerAutoStopped}}<small class="text-body-secondary">{{#if timerBooking}}{{t "navigation.saving"}}{{else}}{{t "tracktime.timer_auto_stopped"}}{{/if}}<br>{{t "tracktime.start_time"}}: {{timerStartedAt}}</small>{{/if}}
     {{/if}}
   {{else}}
     <div class="input-group" data-bs-toggle="tooltip" data-bs-placement="left" data-bs-title="{{t 'tracktime.timerMessage'}}">

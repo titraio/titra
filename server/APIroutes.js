@@ -416,7 +416,7 @@ WebApp.handlers.use('/timer/start/', async (req, res) => {
 
 /**
    * @api {get} /timer/get/ Get the duration of the current timer
-   * @apiDescription Get the duration in milliseconds and the start timestamp of the currently running timer for the API user. An automatically stopped timer returns an error with the capped duration; use /timer/stop/ to recover it.
+   * @apiDescription Get the duration in milliseconds and the start timestamp of the currently running timer for the API user. An automatically stopped timer with incomplete booking details returns an error with the capped duration; use /timer/stop/ to recover it. Timers with complete details are booked automatically and cannot be recovered twice.
    * @apiName getTimer
    * @apiGroup TimeEntry
    *
@@ -448,7 +448,9 @@ WebApp.handlers.use('/timer/get/', async (req, res) => {
     const now = new Date()
     const end = timerEnd(meteorUser.profile, now, limit)
     const payload = { startTime: meteorUser.profile.timer, duration: Math.max(0, end.getTime() - meteorUser.profile.timer.getTime()) }
-    if (meteorUser.profile.timer_end || (limit && now.getTime() - meteorUser.profile.timer.getTime() >= limit * 3600000)) {
+    if (meteorUser.profile.timer_booking_id || (!meteorUser.profile.timer_end && limit && now.getTime() - meteorUser.profile.timer.getTime() >= limit * 3600000 && meteorUser.profile.timer_entry_date)) {
+      sendResponse(res, 500, 'Timer is being stopped automatically. Automatic booking may be pending.')
+    } else if (meteorUser.profile.timer_end || (limit && now.getTime() - meteorUser.profile.timer.getTime() >= limit * 3600000)) {
       sendResponse(res, 500, 'Timer stopped automatically. Use /timer/stop/ to recover its duration.', payload)
     } else {
       sendResponse(res, 200, 'Running timer received.', payload)
@@ -459,7 +461,7 @@ WebApp.handlers.use('/timer/get/', async (req, res) => {
 })
 /**
    * @api {post} /timer/stop/ Stop a running timer
-   * @apiDescription Stop a running timer (or recover an automatically stopped timer) of the API user and return the start timestamp and duration in milliseconds.
+   * @apiDescription Stop a running timer (or recover an automatically stopped timer that could not be booked) of the API user and return the start timestamp and duration in milliseconds.
    * @apiName stopTimer
    * @apiGroup TimeEntry
    *
@@ -488,7 +490,9 @@ WebApp.handlers.use('/timer/stop/', async (req, res) => {
   }
   const stopped = meteorUser.profile.timer instanceof Date
     ? await recoverUserTimer(meteorUser._id, meteorUser.profile.timer) : null
-  if (stopped) {
+  if (stopped?.booked) {
+    sendResponse(res, 500, 'Timer was automatically booked; no manual recovery needed.')
+  } else if (stopped) {
     const { startTime, duration } = stopped
     sendResponse(res, 200, 'Running timer stopped.', { startTime, duration })
   } else {
