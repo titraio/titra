@@ -49,6 +49,7 @@ describe('User accounts and preferences (server)', function () {
 
   it('stores the custom period and clears timer data when the timer is reset', async function () {
     await setCustomPeriodDates._execute(caller, { customStartDate: start, customEndDate: end })
+    const before = Date.now()
     await setTimer._execute(caller, {
       timestamp: start, project: 'fixture-project', task: 'Review', startTime: '09:00',
       customFields: [{ name: 'reference', value: 'sample' }],
@@ -56,7 +57,7 @@ describe('User accounts and preferences (server)', function () {
     let profile = (await Meteor.users.findOneAsync(caller.userId)).profile
     assert.deepEqual(profile.customStartDate, start)
     assert.deepEqual(profile.customEndDate, end)
-    assert.deepEqual(profile.timer, start)
+    assert.ok(profile.timer.getTime() >= before && profile.timer.getTime() <= Date.now())
     assert.equal(profile.timer_task, 'Review')
     await setTimer._execute(caller, {})
     profile = (await Meteor.users.findOneAsync(caller.userId)).profile

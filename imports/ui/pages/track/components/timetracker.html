@@ -2,21 +2,22 @@
   {{#if timerIsRunning}}
     {{#if isWidget}}
       <div class="input-group">
-        <input name="timer" id="timer" type="text" aria-label="Timer" class="form-control bg-secondary js-timer px-2" value="00:00:00"/>
-        <button type="button" class="btn btn-outline-secondary js-stop" aria-label="Stop timer">
-          <i class="fa fa-stopwatch"></i>
+        <input name="timer" id="timer" type="text" aria-label="Timer" readonly class="form-control {{#unless timerAutoStopped}}bg-secondary{{/unless}} js-timer px-2" value="{{timerDisplay}}"/>
+        <button type="button" class="btn btn-outline-secondary js-stop" aria-label="{{#if timerAutoStopped}}{{t 'tracktime.timer_recover'}}{{else}}{{t 'tracktime.timer_stop'}}{{/if}}" {{timerPending}}>
+          {{#if timerAutoStopped}}<i class="fa fa-check"></i>{{else}}<i class="fa fa-stopwatch"></i>{{/if}}
         </button>
       </div>
     {{else}}
       <div class="input-group">
         <div class="form-floating">
-          <input name="timer" id="timer" aria-label="Timer" type="text" class="form-control bg-secondary js-timer" value="00:00:00"/>
+          <input name="timer" id="timer" aria-label="Timer" type="text" readonly class="form-control {{#unless timerAutoStopped}}bg-secondary{{/unless}} js-timer" value="{{timerDisplay}}"/>
           <label class="form-label" for="timer">{{t "tracktime.timer"}}</label>
         </div>
-        <button type="button" class="btn btn-outline-secondary js-stop" aria-label="Stop timer">
-          <i class="fa fa-stop text-body"></i>
+        <button type="button" class="btn btn-outline-secondary js-stop" aria-label="{{#if timerAutoStopped}}{{t 'tracktime.timer_recover'}}{{else}}{{t 'tracktime.timer_stop'}}{{/if}}" {{timerPending}}>
+          {{#if timerAutoStopped}}<i class="fa fa-check"></i>{{else}}<i class="fa fa-stop text-body"></i>{{/if}}
         </button>
       </div>
+      {{#if timerAutoStopped}}<small class="text-body-secondary">{{#if timerBooking}}{{t "navigation.saving"}}{{else}}{{t "tracktime.timer_auto_stopped"}}{{/if}}<br>{{t "tracktime.start_time"}}: {{timerStartedAt}}</small>{{/if}}
     {{/if}}
   {{else}}
     <div class="input-group" data-bs-toggle="tooltip" data-bs-placement="left" data-bs-title="{{t 'tracktime.timerMessage'}}">
@@ -24,7 +25,7 @@
         <input name="timer" id="timer" aria-label="Timer" type="text" disabled class="form-control" placeholder="00:00:00"/>
         <label class="form-label" for="timer">{{t "tracktime.timer"}}</label>
       </div>
-      <button type="button" class="btn btn-outline-secondary js-start rounded-end" aria-label="Start timer">
+      <button type="button" class="btn btn-outline-secondary js-start rounded-end" aria-label="{{t 'tracktime.start_timer'}}" {{timerPending}}>
         <i class="fa fa-circle text-body"></i>
       </button>
     </div>

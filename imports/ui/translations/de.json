@@ -73,6 +73,12 @@
     "dashboard": "Dashboards"
   },
   "tracktime": {
+    "timer_auto_stopped": "Timer automatisch gestoppt. Übernimm die erfasste Zeit zur Prüfung.",
+    "timer_recover": "Timer übernehmen",
+    "timer_stop": "Timer stoppen",
+    "timer_unavailable": "Auf den Timer konnte nicht zugegriffen werden. Bitte aktualisieren und erneut versuchen.",
+    "timer_reminder_subject": "Dein titra-Timer läuft noch",
+    "timer_reminder_body": "Dein Timer läuft seit mindestens {hours} Stunden. Prüfe ihn unter {url}.",
     "no_time": "Keine Zeiten erfasst.",
     "task_placeholder": "Tätigkeit eingeben oder suchen ...",
     "working_time": "Arbeitszeit ",
@@ -174,6 +180,9 @@
     }
   },
   "settings": {
+    "timer_reminder_hours": "Timer: E-Mail-Erinnerung nach (Stunden, 0 = aus)",
+    "timer_auto_stop_hours": "Timer: automatisch stoppen nach (Stunden, 0 = aus)",
+    "timer_hours_invalid": "Bitte ganze Stunden zwischen 0 und 8760 eingeben (0 deaktiviert die Einstellung).",
     "user_profile": "Benutzer Profil",
     "userInterface_settings": "Benutzeroberflächeneinstellungen",
     "language": "Sprache",

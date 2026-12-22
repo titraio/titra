@@ -42,6 +42,21 @@ describe('Site settings (server)', function () {
     assert.equal((await Globalsettings.findOneAsync({ name })).value, 'return false')
   })
 
+  it('validates independent timer limits and resets both to disabled', async function () {
+    for (const name of ['timerReminderHours', 'timerAutoStopHours']) {
+      await resetGlobalsetting._execute(admin, { name })
+      assert.equal((await Globalsettings.findOneAsync({ name })).value, 0)
+      for (const value of [-1, 0.1, '2', true, 8761]) {
+        await assert.rejects(() => updateGlobalSettings._execute(admin, [{ name, value }]), { error: 'invalid-timer-hours' })
+      }
+      await assert.rejects(() => updateGlobalSettings._execute(member, [{ name, value: 2 }]), { error: 'notifications.auth_error_method' })
+      assert.equal((await Globalsettings.findOneAsync({ name })).value, 0)
+    }
+    await updateGlobalSettings._execute(admin, [{ name: 'timerReminderHours', value: 8 }, { name: 'timerAutoStopHours', value: 12 }])
+    assert.equal((await Globalsettings.findOneAsync({ name: 'timerReminderHours' })).value, 8)
+    assert.equal((await Globalsettings.findOneAsync({ name: 'timerAutoStopHours' })).value, 12)
+  })
+
   it('restores a single default and resets the complete preset without deleting unrelated settings', async function () {
     await Globalsettings.insertAsync({ name: 'fixtureSetting', value: true, category: 'fixture' })
     await Globalsettings.insertAsync({ name: 'hoursToDays', value: 3 })

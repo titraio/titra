@@ -1,6 +1,7 @@
 import { Meteor } from 'meteor/meteor'
 import { Template } from 'meteor/templating'
 import { FlowRouter } from 'meteor/ostrio:flow-router-extra'
+import { dateFromLocalStartTime } from '../../../utils/timeentrydate.js'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
@@ -207,8 +208,9 @@ Template.tracktime.events({
       ? dayjs.utc(templateInstance.$('.js-date').val(), getGlobalSetting('dateformatVerbose')).toDate()
       : dayjs.utc(`${localDate.getFullYear()}-${localDate.getMonth() + 1}-${localDate.getDate()}`).toDate() // Ensure consistent timezone usage
     if (getGlobalSetting('useStartTime') && !templateInstance.tcid?.get()) {
-      if ($('#startTime').val()) {
-        date = dayjs(date.setHours($('#startTime').val().split(':')[0], $('#startTime').val().split(':')[1])).toDate()
+      const localStart = dateFromLocalStartTime(dayjs.utc(date).format('YYYY-MM-DD'), templateInstance.$('#startTime').val())
+      if (localStart) {
+        date = localStart
       } else {
         showToast(t('notifications.check_time_input'))
         templateInstance.$(event.currentTarget).text(buttonLabel)
@@ -226,8 +228,9 @@ Template.tracktime.events({
     templateInstance.$('.js-save').prop('disabled', true)
     if (templateInstance.tcid.get()) {
       if (getGlobalSetting('useStartTime')) {
-        if (templateInstance.$('#startTime').val()) {
-          date = dayjs.utc(date.setHours(templateInstance.$('#startTime').val().split(':')[0], templateInstance.$('#startTime').val().split(':')[1])).toDate()
+        const localStart = dateFromLocalStartTime(dayjs.utc(date).format('YYYY-MM-DD'), templateInstance.$('#startTime').val())
+        if (localStart) {
+          date = localStart
         } else {
           showToast(t('notifications.check_time_input'))
           templateInstance.$(event.currentTarget).text(buttonLabel)

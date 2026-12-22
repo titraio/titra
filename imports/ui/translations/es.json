@@ -73,6 +73,12 @@
     "dashboard": "Paneles"
   },
   "tracktime": {
+    "timer_auto_stopped": "Temporizador detenido automáticamente. Recupera el tiempo registrado para revisarlo.",
+    "timer_recover": "Recuperar temporizador",
+    "timer_stop": "Detener temporizador",
+    "timer_unavailable": "No se pudo acceder al temporizador. Actualiza e inténtalo de nuevo.",
+    "timer_reminder_subject": "Tu temporizador de titra sigue en marcha",
+    "timer_reminder_body": "Tu temporizador lleva al menos {hours} horas en marcha. Revísalo en {url}.",
     "no_time": "Aún no se ha registrado tiempo.",
     "task_placeholder": "Ingresa o busca una tarea",
     "working_time": "Tiempo de Trabajo ",
@@ -174,6 +180,9 @@
     }
   },
   "settings": {
+    "timer_reminder_hours": "Temporizador: recordatorio por correo tras (horas, 0 = desactivado)",
+    "timer_auto_stop_hours": "Temporizador: detener automáticamente tras (horas, 0 = desactivado)",
+    "timer_hours_invalid": "Introduce horas enteras entre 0 y 8760 (0 desactiva la opción).",
     "user_profile": "Perfil de Usuario",
     "userInterface_settings": "Configuración de la Interfaz de Usuario",
     "language": "Idioma",

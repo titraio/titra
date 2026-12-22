@@ -3,6 +3,7 @@ import { ServiceConfiguration } from 'meteor/service-configuration'
 import { defaultSettings, Globalsettings } from '../globalsettings.js'
 import { adminAuthenticationMixin, transactionLogMixin } from '../../../utils/server_method_helpers.js'
 import { registerOidc } from '../../../utils/oidc/oidc_server.js'
+import { isValidTimerHours } from '../../users/server/timerPolicy.js'
 import { validateSandboxCode } from '../../../utils/vm_sandbox.js'
 /**
 @summary Updates global settings
@@ -21,6 +22,9 @@ const updateGlobalSettings = new ValidatedMethod({
       check(setting, Object)
       check(setting.name, String)
       check(setting.value, Match.OneOf(String, Number, Boolean))
+      if (['timerReminderHours', 'timerAutoStopHours'].includes(setting.name) && !isValidTimerHours(setting.value)) {
+        throw new Meteor.Error('invalid-timer-hours', 'Use whole hours between 0 and 8760 (0 disables the setting).')
+      }
       // Special validation for timeEntryRule to prevent code injection
       if (setting.name === 'timeEntryRule' && typeof setting.value === 'string') {
         validateSandboxCode(setting.value)
