@@ -73,6 +73,12 @@
     "timeUnit_message": "Définition de l'unité de temps pour vos tâches"
   },
   "tracktime": {
+    "timer_auto_stopped": "Chronomètre arrêté automatiquement. Récupérez le temps enregistré pour le vérifier.",
+    "timer_recover": "Récupérer le chronomètre",
+    "timer_stop": "Arrêter le chronomètre",
+    "timer_unavailable": "Impossible d’accéder au chronomètre. Actualisez et réessayez.",
+    "timer_reminder_subject": "Votre chronomètre titra tourne toujours",
+    "timer_reminder_body": "Votre chronomètre tourne depuis au moins {hours} heures. Vérifiez-le sur {url}.",
     "no_time": "Aucun temps suivi pour le moment.",
     "task_placeholder": "Entrer ou chercher une tâche ...",
     "working_time": "Temps de travail ",
@@ -174,6 +180,9 @@
     }
   },
   "settings": {
+    "timer_reminder_hours": "Chronomètre : rappel par e-mail après (heures, 0 = désactivé)",
+    "timer_auto_stop_hours": "Chronomètre : arrêt automatique après (heures, 0 = désactivé)",
+    "timer_hours_invalid": "Saisissez un nombre entier d’heures entre 0 et 8760 (0 désactive le réglage).",
     "user_profile": "Profil utilisateur",
     "language": "Langue",
     "de": "Allemand",

@@ -1,7 +1,7 @@
 import './globalsettingscomponent.html'
 import { Globalsettings } from '../../../../api/globalsettings/globalsettings.js'
 import { t } from '../../../../utils/i18n.js'
-import { showToast } from '../../../../utils/frontend_helpers.js'
+import { showToast, showErrorToast } from '../../../../utils/frontend_helpers.js'
 
 Template.globalsettingscomponent.onCreated(function globalsettingscomponentCreated() {
   this.globalsettingCategories = new ReactiveVar()
@@ -82,7 +82,11 @@ Template.globalsettingscomponent.events({
     }
     Meteor.call('updateGlobalSettings', settingsArray, (error) => {
       if (error) {
-        showToast(error.reason)
+        if (error.error === 'invalid-timer-hours') {
+          showErrorToast(t('settings.timer_hours_invalid'))
+        } else {
+          showToast(error.reason)
+        }
         console.error(error)
       } else {
         showToast(t('notifications.settings_saved_success'))

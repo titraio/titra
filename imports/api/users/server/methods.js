@@ -1,6 +1,7 @@
 import { ValidatedMethod } from 'meteor/mdg:validated-method'
 import { check, Match } from 'meteor/check'
 import { Accounts } from 'meteor/accounts-base'
+import { recoverUserTimer, startUserTimer } from './timerPolicy.js'
 import { authenticationMixin, adminAuthenticationMixin, transactionLogMixin } from '../../../utils/server_method_helpers.js'
 
 /**
@@ -349,7 +350,7 @@ const setCustomPeriodDates = new ValidatedMethod({
  * Start a timer for the current user
  * @throws {Meteor.Error} If user is not authenticated.
  * @returns {String} 'notifications.success' if successful
- * @param {Date} timestamp - The timestamp of the timer
+ * @param {Date} timestamp - Start request; the server records the current timestamp
  * @param {String} project - The project of the timer
  * @param {String} task - The task of the timer
  * @param {String} startTime - The start time of the timer
@@ -359,6 +360,7 @@ const setTimer = new ValidatedMethod({
   name: 'setTimer',
   validate(args) {
     check(args.timestamp, Match.Maybe(Date))
+    check(args.expectedTimestamp, Match.Maybe(Date))
     check(args.project, Match.Maybe(String))
     check(args.task, Match.Maybe(String))
     check(args.startTime, Match.Maybe(String))
@@ -366,32 +368,13 @@ const setTimer = new ValidatedMethod({
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({
-    timestamp, project, task, startTime, customFields,
+    timestamp, project, task, startTime, customFields, expectedTimestamp,
   }) {
     if (!timestamp) {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $unset: { 'profile.timer': '' } })
-    } else {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $set: { 'profile.timer': timestamp } })
+      return recoverUserTimer(this.userId, expectedTimestamp)
     }
-    if (!project) {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $unset: { 'profile.timer_project': '' } })
-    } else {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $set: { 'profile.timer_project': project } })
-    }
-    if (!task) {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $unset: { 'profile.timer_task': '' } })
-    } else {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $set: { 'profile.timer_task': task } })
-    }
-    if (!customFields) {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $unset: { 'profile.timer_custom_fields': '' } })
-    } else {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $set: { 'profile.timer_custom_fields': customFields } })
-    }
-    if (!startTime) {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $unset: { 'profile.timer_start_time': '' } })
-    } else {
-      await Meteor.users.updateAsync({ _id: this.userId }, { $set: { 'profile.timer_start_time': startTime } })
+    if (!await startUserTimer(this.userId, { timestamp: new Date(), project, task, startTime, customFields })) {
+      throw new Meteor.Error('timer-already-exists')
     }
   },
 })

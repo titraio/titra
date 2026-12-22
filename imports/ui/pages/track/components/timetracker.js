@@ -2,69 +2,60 @@ import { Meteor } from 'meteor/meteor'
 import { Template } from 'meteor/templating'
 import { ReactiveVar } from 'meteor/reactive-var'
 import dayjs from 'dayjs'
-import preciseDiff from 'dayjs-precise-range'
 import { FlowRouter } from 'meteor/ostrio:flow-router-extra'
 import './timetracker.html'
-import { getGlobalSetting, getUserSetting, timeInUserUnit } from '../../../../utils/frontend_helpers'
+import { getGlobalSetting, getUserSetting, showErrorToast } from '../../../../utils/frontend_helpers'
+import { t } from '../../../../utils/i18n'
 import CustomFields from '../../../../api/customfields/customfields'
 import Projects from '../../../../api/projects/projects'
 
-function pad(num, size) {
-  const s = `0000${num}`
-  return s.substr(s.length - size)
+function setRecordingIndicator(recording) {
+  if (recording && !document.title.includes('🔴')) {
+    document.title = `${document.title} 🔴`
+  } else if (!recording) {
+    document.title = document.title.replace(' 🔴', '')
+  }
+  if (getGlobalSetting('customLogo')) return
+  for (const link of document.querySelectorAll("link[rel='icon'], link[rel='shortcut icon']")) {
+    const size = link.getAttribute('sizes')
+    const suffix = size === '32x32' ? '-32x32.png' : size === '16x16' ? '-16x16.png' : '.ico'
+    const path = `favicons/favicon${recording ? '-record' : ''}${suffix}`
+    if (!link.href.endsWith(path)) link.href = path
+  }
+}
+
+function displayDuration(timestamp, end) {
+  const seconds = Math.max(0, Math.floor(((end || new Date()) - timestamp) / 1000))
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
 }
 
 Template.timetracker.onCreated(function createTimeTracker() {
   this.timer = new ReactiveVar(null)
-  this.task = new ReactiveVar()
-  this.project = new ReactiveVar()
+  this.end = new ReactiveVar(null)
+  this.display = new ReactiveVar('00:00:00')
+  this.pending = new ReactiveVar(false)
   this.subscribe('customfieldsForClass', { classname: 'time_entry' })
-  this.customFields = new ReactiveVar([])
-  if (getGlobalSetting('useStartTime')) {
-    this.startTime = new ReactiveVar()
-  }
-  dayjs.extend(preciseDiff)
   this.autorun(() => {
-    const storedTimer = getUserSetting('timer')
-    const storedTask = getUserSetting('timer_task')
-    const storedProject = getUserSetting('timer_project')
-    const storedCustomFields = getUserSetting('timer_custom_fields')
-    const storedStartTime = getUserSetting('timer_start_time')
-    if (storedTask) {
-      this.task.set(storedTask)
+    const storedTimer = getUserSetting('timer') || null
+    const storedEnd = getUserSetting('timer_end') || null
+    this.timer.set(storedTimer)
+    this.end.set(storedEnd)
+    if (this.intervalHandle) {
+      Meteor.clearInterval(this.intervalHandle)
+      this.intervalHandle = undefined
     }
-    if (storedProject) {
-      this.project.set(storedProject)
-    }
-    if (storedStartTime) {
-      this.startTime.set(storedStartTime)
-    }
+    const running = Boolean(storedTimer && !storedEnd)
+    setRecordingIndicator(running)
     if (storedTimer) {
-      this.timer.set(dayjs(storedTimer))
-      if (!this.intervalHandle) {
+      this.display.set(displayDuration(storedTimer, storedEnd))
+      if (running) {
         this.intervalHandle = Meteor.setInterval(() => {
-          const duration = dayjs.preciseDiff(dayjs(), storedTimer, true)
-          $('.js-timer').val(`${pad(duration.hours, 2)}:${pad(duration.minutes, 2)}:${pad(duration.seconds, 2)}`)
-          if (document.title.indexOf('🔴') < 0) {
-            document.title = `${document.title} 🔴`
-          }
-          const links = document.querySelectorAll("link[rel*='icon']")
-          for (const link of links) {
-            if (!link.href.endsWith('favicon-record.ico')) {
-              link.href = 'favicons/favicon-record.ico'
-            }
-            if (!link.href.endsWith('favicon-record-32x32.png')) {
-              link.href = 'favicons/favicon-record-32x32.png'
-            }
-            if (!link.href.endsWith('favicon-record-16x16.png')) {
-              link.href = 'favicons/favicon-record-16x16.png'
-            }
-          }
+          this.display.set(displayDuration(storedTimer))
         }, 1000)
       }
-    }
-    if (storedCustomFields) {
-      this.customFields.set(storedCustomFields)
+    } else {
+      this.display.set('00:00:00')
     }
   })
 })
@@ -76,117 +67,71 @@ Template.timetracker.events({
       FlowRouter.go('tracktime')
       return
     }
-    const duration = dayjs.preciseDiff(dayjs(), templateInstance.timer.get(), true)
-    const dayjsDuration = dayjs.duration(dayjs().diff(templateInstance.timer.get()))
-    const hours = (Number(duration.days * 24))
-      + Number(duration.hours) + Number((duration.minutes / 60))
-    const project = templateInstance.project.get()
-    const task = templateInstance.task.get()
-    if (templateInstance.customFields.get().length > 0) {
-      for (const customField of templateInstance.customFields.get()) {
-        $(`#${customField.name}`).val(customField.value)
+    if (templateInstance.pending.get()) return
+    templateInstance.pending.set(true)
+    Meteor.call('setTimer', { expectedTimestamp: templateInstance.timer.get() }, (error, stopped) => {
+      templateInstance.pending.set(false)
+      if (error || !stopped) {
+        showErrorToast(t('tracktime.timer_unavailable'))
+        return
       }
-    }
-    if (getGlobalSetting('useStartTime')) {
-      $('#startTime').val(templateInstance.startTime.get())
-    }
-    if (getUserSetting('timeunit')==='m') {
-      $('#hours').val(dayjsDuration.asMinutes().toFixed(0).toString())
-    } else {
-      $('#hours').val(Number(hours).toFixed(getUserSetting('precision'))).trigger('change')
-    }
-    if (project) {
-      $('.js-target-project').get(0).setAttribute('data-value', project)
-      $('.js-target-project').val(Projects.findOne({ _id: project })?.name).trigger('change')
-    }
-    if (task) {
-      $('.js-tasksearch-input').val(task)
-    }
-    Meteor.clearTimeout(templateInstance.intervalHandle)
-    templateInstance.intervalHandle = undefined
-    Meteor.call('setTimer', {}, (error) => {
-      if (error) {
-        console.error(error)
+      const minutes = Math.floor(stopped.duration / 60000)
+      if (getUserSetting('timeunit') === 'm') {
+        $('#hours').val(Math.round(stopped.duration / 60000).toString())
       } else {
-        if (document.title.indexOf('🔴') > 0) {
-          document.title = document.title.replace(' 🔴', '')
+        $('#hours').val((minutes / 60).toFixed(getUserSetting('precision'))).trigger('change')
+      }
+      if (stopped.project) {
+        const input = $('.js-target-project')
+        const project = Projects.findOne({ _id: stopped.project })
+        if (project && !project.archived) {
+          input.attr('data-value', stopped.project).val(project.name).trigger('change')
+        } else {
+          // A deleted or inaccessible project must not silently become the currently selected project.
+          input.removeAttr('data-value').val('').addClass('is-invalid')
         }
-        const links = document.querySelectorAll("link[rel*='icon']")
-        for (const link of links) {
-          if (!link.href.endsWith('favicon.ico')) {
-            link.href = 'favicons/favicon.ico'
-          }
-          if (!link.href.endsWith('favicon-32x32.png')) {
-            link.href = 'favicons/favicon-32x32.png'
-          }
-          if (!link.href.endsWith('favicon-16x16.png')) {
-            link.href = 'favicons/favicon-16x16.png'
-          }
-        }
+      }
+      if (stopped.task) $('.js-tasksearch-input').val(stopped.task)
+      if (getGlobalSetting('useStartTime') && stopped.entryStartTime) {
+        $('#startTime').val(stopped.entryStartTime)
+      }
+      for (const customField of stopped.customFields || []) {
+        const input = document.getElementById(customField.name)
+        if (input) $(input).val(customField.value)
       }
     })
-    templateInstance.timer.set(null)
-    templateInstance.project.set(null)
-    templateInstance.task.set(null)
-    if (getGlobalSetting('useStartTime')) {
-      templateInstance.startTime.set(null)
-    }
   },
   'click .js-start': (event, templateInstance) => {
     event.preventDefault()
-    templateInstance.timer?.set(new Date())
-    templateInstance.project?.set($('.js-target-project').val())
-    templateInstance.task?.set($('.js-tasksearch-input').val())
-    templateInstance.startTime?.set($('#startTime').val())
+    if (templateInstance.pending.get()) return
+    templateInstance.pending.set(true)
     templateInstance.$('[data-bs-toggle="tooltip"]').tooltip('hide')
-    const customFields = CustomFields.find().fetch()
-    const customFieldsToSave = []
-    if (customFields.length > 0) {
-      for (const customField of customFields) {
-        const customFieldEntry = {}
-        customFieldEntry.name = customField.name
-        customFieldEntry.value = $(`#${customField.name}`).val()
-        customFieldsToSave.push(customFieldEntry)
-      }
-    }
-    templateInstance.customFields?.set(customFieldsToSave)
+    const customFields = CustomFields.find().fetch().map((field) => ({
+      name: field.name,
+      value: document.getElementById(field.name)?.value,
+    }))
     Meteor.call('setTimer', {
       timestamp: new Date(),
-      project: $('.js-target-project').get(0).getAttribute('data-value'),
+      project: $('.js-target-project').get(0)?.getAttribute('data-value'),
       task: $('.js-tasksearch-input').val(),
       startTime: $('#startTime').val(),
-      customFields: customFieldsToSave,
+      customFields,
     }, (error) => {
-      if (error) {
-        console.error(error)
-      } else {
-        if (document.title.indexOf('🔴') < 0) {
-          document.title = `${document.title} 🔴`
-        }
-        const links = document.querySelectorAll("link[rel*='icon']")
-        for (const link of links) {
-          if (!link.href.endsWith('favicon-record.ico')) {
-            link.href = 'favicons/favicon-record.ico'
-          }
-          if (!link.href.endsWith('favicon-record-32x32.png')) {
-            link.href = 'favicons/favicon-record-32x32.png'
-          }
-          if (!link.href.endsWith('favicon-record-16x16.png')) {
-            link.href = 'favicons/favicon-record-16x16.png'
-          }
-        }
-      }
+      templateInstance.pending.set(false)
+      if (error) showErrorToast(t('tracktime.timer_unavailable'))
     })
   },
 })
 
 Template.timetracker.helpers({
-  timerIsRunning() {
-    return Template.instance().timer.get()
-  },
+  timerIsRunning: () => Template.instance().timer.get(),
+  timerAutoStopped: () => Template.instance().end.get(),
+  timerStartedAt: () => dayjs(Template.instance().timer.get()).format(`${getGlobalSetting('dateformatVerbose') || 'YYYY-MM-DD'} HH:mm`),
+  timerDisplay: () => Template.instance().display.get(),
+  timerPending: () => (Template.instance().pending.get() ? { disabled: true } : {}),
   isWidget: () => FlowRouter.getRouteName() !== 'tracktime',
 })
 
 Template.timetracker.onDestroyed(function timetrackerDestroyed() {
-  Meteor.clearTimeout(this.intervalHandle)
+  Meteor.clearInterval(this.intervalHandle)
 })

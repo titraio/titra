@@ -148,6 +148,25 @@ describe('Project and time entry HTTP API (server)', function () {
     assert.equal((await call('stop', true)).status, 500)
   })
 
+  it('reports an automatically stopped timer and recovers its capped duration once', async function () {
+    const started = new Date(Date.now() - 3 * 3600000)
+    const end = new Date(started.getTime() + 2 * 3600000)
+    await Meteor.users.updateAsync(userId, { $set: { 'profile.timer': started, 'profile.timer_end': end, 'profile.timer_task': 'Fixture' } })
+    const current = await request('/timer/get/')
+    assert.equal(current.status, 500)
+    assert.match(current.message, /stopped automatically/)
+    assert.equal(current.payload.duration, 2 * 3600000)
+    assert.equal((await request('/timer/start/', { body: {} })).status, 500)
+    const stopped = await request('/timer/stop/', { body: {} })
+    assert.equal(stopped.status, 200)
+    assert.deepEqual(stopped.payload, { startTime: started.toISOString(), duration: 2 * 3600000 })
+    assert.equal((await request('/timer/stop/', { body: {} })).status, 500)
+    const fresh = await request('/timer/start/', { body: {} })
+    assert.equal(fresh.status, 200)
+    assert.ok(fresh.payload.startTime)
+    assert.equal((await Meteor.users.findOneAsync(userId)).profile.timer_task, undefined)
+  })
+
   it('creates a project task and reports planned time versus actuals', async function () {
     const day = '2026-02-10T00:00:00.000Z'
     const result = await request('/project/task/create/', {
