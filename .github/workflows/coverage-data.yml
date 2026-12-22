@@ -1,0 +1,31 @@
+name: Update coverage badge data
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: titra-coverage-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'titraio/titra' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch coverage from the latest published release
+        run: curl --fail --silent --show-error --location --retry 3 'https://github.com/titraio/titra/releases/latest/download/server-api-coverage-badge.json' -o "$RUNNER_TEMP/server-api-coverage-badge.json"
+      - name: Publish the measured value to the data-only branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          bash .github/publish-coverage-data.sh "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/server-api-coverage-badge.json"
