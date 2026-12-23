@@ -52,7 +52,7 @@ async function periodToDates(period) {
   return { startDate, endDate }
 }
 function periodToString(period) {
-  check(period, String)
+  if (typeof period !== 'string') return 'N/A'
   switch (period) {
     case 'currentMonth':
       return t( "period.currentMonth");

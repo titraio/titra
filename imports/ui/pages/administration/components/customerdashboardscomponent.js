@@ -91,7 +91,7 @@ Template.customerdashboardscomponent.helpers({
   },
   dashboardTimeperiod(dashboardId) {
     const dashboard = Dashboards.findOne(dashboardId)
-    return t(periodToString(dashboard.timePeriod))
+    return periodToString(dashboard?.timePeriod)
   },
 
   editDashboardId() {

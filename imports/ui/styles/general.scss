@@ -327,7 +327,8 @@ body.is-dark {
   .bg-primary {
     background:                       var(--bs-primary-rgb) !important;
   }
-  .text-muted {
+  .text-muted,
+  .form-text {
     color: rgba(240,240,240,0.75) !important;
   }
   .dropdown-menu .dropdown-item {
