@@ -4,6 +4,7 @@ import { defaultSettings, Globalsettings } from '../globalsettings.js'
 import { adminAuthenticationMixin, transactionLogMixin } from '../../../utils/server_method_helpers.js'
 import { registerOidc } from '../../../utils/oidc/oidc_server.js'
 import { validateSandboxCode } from '../../../utils/vm_sandbox.js'
+import { parseCspAllowedOrigins } from '../../../utils/csp.js'
 /**
 @summary Updates global settings
 @param {Array} settingsArray - Array of settings to update
@@ -17,6 +18,16 @@ const updateGlobalSettings = new ValidatedMethod({
   },
   mixins: [adminAuthenticationMixin, transactionLogMixin],
   async run(settingsArray) {
+    // Reject malformed CSP settings before writing any values from the form.
+    for (const setting of settingsArray) {
+      if (setting?.name === 'cspAllowedOrigins') {
+        try {
+          parseCspAllowedOrigins(setting.value)
+        } catch {
+          throw new Meteor.Error('notifications.invalid_csp_origins')
+        }
+      }
+    }
     for (const setting of settingsArray) {
       check(setting, Object)
       check(setting.name, String)
