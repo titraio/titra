@@ -223,11 +223,11 @@ Template.dashboard.onRendered(function dashboardRendered() {
       pieContainer.replaceChildren()
       if (!timecards.length) return
 
-      const { Chart } = await import('frappe-charts')
+      const { Chart } = await import('../../../utils/frappecharts.js')
       const taskmap = new Map()
       const datemap = new Map()
       for (const timecard of timecards) {
-        const task = $('<span>').text(await emojify(timecard.task)).html()
+        const task = await emojify(timecard.task)
         const date = dayjs.utc(timecard.date).format('DDMMYYYY')
         const hours = Number(timeInUnitHelper(timecard.hours))
         taskmap.set(task, (taskmap.get(task) ?? 0) + hours)
