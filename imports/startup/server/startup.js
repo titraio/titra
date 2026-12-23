@@ -4,6 +4,7 @@ import { DDPRateLimiter } from 'meteor/ddp-rate-limiter'
 import { ServiceConfiguration } from 'meteor/service-configuration'
 import { defaultSettings, Globalsettings } from '../../api/globalsettings/globalsettings.js'
 import { getGlobalSettingAsync } from '../../utils/server_method_helpers.js'
+import { applyCspAllowedOrigins } from '../../utils/csp.js'
 
 Meteor.startup(async () => {
   AccountsAnonymous.init()
@@ -39,6 +40,12 @@ Meteor.startup(async () => {
     import('../../utils/google/google_server.js').then((registerGoogleAPI) => {
       registerGoogleAPI.default()
     })
+  }
+  try {
+    applyCspAllowedOrigins(await getGlobalSettingAsync('cspAllowedOrigins'), BrowserPolicy.content)
+  } catch {
+    // Invalid legacy or manually edited settings must leave the default CSP intact.
+    console.warn('Invalid CSP allowlist; additional origins were not enabled')
   }
   if (await getGlobalSettingAsync('XFrameOptionsOrigin')) {
     BrowserPolicy.content.allowFrameAncestorsOrigin(await getGlobalSettingAsync('XFrameOptionsOrigin'))
