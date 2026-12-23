@@ -26,6 +26,7 @@ Template.taskSelectPopup.onCreated(function taskSelectPopupCreated() {
   templateInstance.gitlabIssueRows = new ReactiveVar()
   templateInstance.inboundInterfaces = new ReactiveVar()
   templateInstance.inboundInterfaceData = new ReactiveVar([])
+  templateInstance.inboundInterfaceRows = new ReactiveVar([])
   templateInstance.inboundInterfaceColumns = new ReactiveVar([
     {
       name: t('globals.task'),
@@ -52,6 +53,15 @@ Template.taskSelectPopup.onCreated(function taskSelectPopupCreated() {
         }
       })
     }
+  })
+  templateInstance.autorun(() => {
+    const search = templateInstance.taskSelectSearchValue.get()
+    const rows = templateInstance.inboundInterfaceData.get()
+      .slice(0, templateInstance.limit.get())
+      .filter((item) => (!search || item.name.includes(search)))
+      .sort((a, b) => (a.name > b.name ? 1 : -1))
+      .map((item) => [item.name, item.description])
+    templateInstance.inboundInterfaceRows.set(rows)
   })
   templateInstance.autorun(() => {
     if (templateInstance.modalDisplayed.get()) {
@@ -236,16 +246,8 @@ Template.taskSelectPopup.helpers({
   isActive: (tab) => Template.instance().activeTab.get() === tab || Template.instance().activeTab.get() === `${tab}-tab`,
   inboundInterfaces: () => Template.instance().inboundInterfaces.get(),
   inboundInterfaceColumns: () => Template.instance().inboundInterfaceColumns,
-  inboundInterfaceData: () => (Template.instance().inboundInterfaceData?.get().length > 0
-    ? new ReactiveVar(Template.instance().inboundInterfaceData?.get()
-      ?.slice(0, Template.instance().limit.get())
-      .filter((item) => {
-        if (Template.instance().taskSelectSearchValue.get()) {
-          return item.name.indexOf(Template.instance().taskSelectSearchValue.get()) >= 0
-        }
-        return true
-      }).sort((a, b) => (a.name > b.name ? 1 : -1))
-      .map((element) => [element.name, element.description])) : false),
+  inboundInterfaceData: () => (Template.instance().inboundInterfaceData.get().length
+    ? Template.instance().inboundInterfaceRows : false),
 })
 
 Template.taskSelectPopup.events({
@@ -255,8 +257,7 @@ Template.taskSelectPopup.events({
   },
   'click .js-select-task': (event, templateInstance) => {
     event.preventDefault()
-    $('.js-tasksearch-results').addClass('d-none')
-    $('.js-tasksearch-input').val(templateInstance.$(event.currentTarget).data('task'))
+    templateInstance.data.selectTask(templateInstance.$(event.currentTarget).data('task'))
     templateInstance.$('#taskSelectPopup').modal('hide')
   },
   'change #limitSelection': (event, templateInstance) => {
@@ -272,13 +273,11 @@ Template.taskSelectPopup.events({
   },
 })
 
-Template.taskSelectPopup.onRendered(() => {
-  const templateInstance = Template.instance()
-  $('#taskSelectPopup').on('shown.bs.modal', () => {
-    $('.js-tasksearch-results').addClass('d-none')
-    templateInstance.modalDisplayed.set(true)
+Template.taskSelectPopup.onRendered(function taskSelectPopupRendered() {
+  this.$('#taskSelectPopup').on('shown.bs.modal', () => {
+    this.modalDisplayed.set(true)
   })
-  $('#taskSelectPopup').on('hidden.bs.modal', () => {
-    templateInstance.modalDisplayed.set(false)
+  this.$('#taskSelectPopup').on('hidden.bs.modal', () => {
+    this.data.close()
   })
 })

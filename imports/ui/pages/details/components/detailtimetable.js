@@ -88,6 +88,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
   this.sort = new ReactiveVar()
   this.tcid = new ReactiveVar()
   this.selector = new ReactiveVar()
+  this.reportSubscriptions = new ReactiveVar([])
   this.filters = new ReactiveVar({})
   this.outboundInterfaces = new ReactiveVar([])
   this.subscribe('customfieldsForClass', { classname: 'time_entry' })
@@ -99,7 +100,7 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
       && this.data?.period.get()
       && this.data?.limit.get()) {
         this.myProjectsHandle = this.subscribe('myprojects', {})
-        this.projectResourcesHandle = this.subscribe('projectResources', { projectId: this.data?.project.get() })
+        const resources = this.subscribe('projectResources', { projectId: this.data?.project.get() })
         const subscriptionParameters = {
           projectId: this.data?.project.get(),
           userId: this.data?.resource.get(),
@@ -117,17 +118,22 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
             endDate: getUserSetting('customEndDate') ? getUserSetting('customEndDate') : dayjs.utc().toDate(), // Ensure consistent timezone usage
           }
         }
-        this.detailedEntriesPeriodCountHandle = this.subscribe('getDetailedTimeEntriesForPeriodCount', subscriptionParameters)
-        this.detailedTimeEntriesForPeriodHandle = this.subscribe('getDetailedTimeEntriesForPeriod', subscriptionParameters)
+        const count = this.subscribe('getDetailedTimeEntriesForPeriodCount', subscriptionParameters)
+        const entries = this.subscribe('getDetailedTimeEntriesForPeriod', subscriptionParameters)
+        this.reportSubscriptions.set([entries, count, resources])
+    } else {
+      this.reportSubscriptions.set([])
     }
   })
-  this.autorun(async () => {
+  this.autorun(async (computation) => {
+    let invalidated = false
+    computation.onInvalidate(() => { invalidated = true })
     if (this.data?.project.get()
       && this.data?.resource.get()
       && this.data?.customer.get()
       && this.data?.period.get()
       && this.data?.limit.get()) {
-      this.selector.set(await buildDetailedTimeEntriesForPeriodSelectorAsync({
+      const selector = await buildDetailedTimeEntriesForPeriodSelectorAsync({
         projectId: this.data?.project.get(),
         search: this.search.get(),
         customer: this.data?.customer.get(),
@@ -141,8 +147,10 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
         page: Number(FlowRouter.getQueryParam('page')),
         sort: this.sort.get(),
         filters: this.filters.get(),
-      }))
-      delete this.selector.get()[1].skip
+      })
+      if (invalidated) return
+      delete selector[1].skip
+      this.selector.set(selector)
     }
   })
   Meteor.call('outboundinterfaces.get', (error, result) => {
@@ -158,9 +166,8 @@ Template.detailtimetable.onRendered(() => {
   const templateInstance = Template.instance()
   dayjs.extend(utc)
   templateInstance.autorun(() => {
-    if (templateInstance.detailedTimeEntriesForPeriodHandle?.ready()
-      && templateInstance.detailedEntriesPeriodCountHandle?.ready()
-      && templateInstance.projectResourcesHandle?.ready() && i18nReady.get()
+    const subscriptions = templateInstance.reportSubscriptions.get()
+    if (subscriptions.length && subscriptions.every((subscription) => subscription.ready()) && i18nReady.get()
       && templateInstance.selector.get()) {
       const data = Timecards.find(
         templateInstance.selector.get()[0],

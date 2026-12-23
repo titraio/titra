@@ -117,7 +117,10 @@ Template.projectAccessRights.onRendered(() => {
             }
             try {
               window.requestAnimationFrame(() => {
-                templateInstance.projectAccessRightsDataTable = new DataTable('#project-access-rights-table', datatableConfig)
+                if (templateInstance.view.isDestroyed || templateInstance.projectAccessRightsDataTable) return
+                const container = templateInstance.find('#project-access-rights-table')
+                if (!container?.isConnected) return
+                templateInstance.projectAccessRightsDataTable = new DataTable(container, datatableConfig)
                 templateInstance.$('.dt-scrollable').height('+=4')
               })
             } catch (projectAccessRightsCreationError) {

@@ -21,7 +21,17 @@ Template.datatable.onRendered(() => {
             }
             try {
               window.requestAnimationFrame(() => {
-                templateInstance.datatableInstance = new DataTable(templateInstance.$('.js-datatable-container').get(0), datatableConfig)
+                if (templateInstance.view.isDestroyed || templateInstance.datatableInstance) return
+                const container = templateInstance.find('.js-datatable-container')
+                if (!container?.isConnected) return
+                const latestColumns = templateInstance.data.columns?.get()
+                const latestData = templateInstance.data.data?.get()
+                if (!latestColumns || !latestData) return
+                templateInstance.datatableInstance = new DataTable(container, {
+                  ...datatableConfig,
+                  columns: latestColumns,
+                  data: latestData,
+                })
                 templateInstance.$('.dt-scrollable').height('+=4')
               })
             } catch (datatableCreationError) {

@@ -73,7 +73,7 @@ Template.projectDashboards.helpers({
 })
 
 Template.projectDashboards.events({
-  'click .js-create-dashboard': (event, templateInstance) => {
+  'click .card-header > .js-create-dashboard': (event, templateInstance) => {
     event.preventDefault()
     templateInstance.editingDashboard.set({})
     Tracker.afterFlush(() => {
