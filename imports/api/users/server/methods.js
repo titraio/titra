@@ -110,6 +110,22 @@ const updateSettings = new ValidatedMethod({
 })
 
 /**
+ * Updates the signed-in user's preferred time unit without changing other settings.
+ * @param {Object} args - The preference to update.
+ * @param {'h'|'m'|'d'} args.timeunit - Hours, minutes or days.
+ */
+const updateTimeUnit = new ValidatedMethod({
+  name: 'updateTimeUnit',
+  validate({ timeunit }) {
+    check(timeunit, Match.OneOf('h', 'm', 'd'))
+  },
+  mixins: [authenticationMixin, transactionLogMixin],
+  async run({ timeunit }) {
+    await Meteor.users.updateAsync(this.userId, { $set: { 'profile.timeunit': timeunit } })
+  },
+})
+
+/**
  * Resets a user's settings.
  * @throws {Meteor.Error} If user is not authenticated.
  * @returns {String} 'notifications.success' if successful
@@ -515,6 +531,7 @@ export {
   setTimer,
   updateProfile,
   updateSettings,
+  updateTimeUnit,
   resetUserSettings,
   adminUserStats,
   getUserVerificationStatus,

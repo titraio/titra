@@ -1,6 +1,8 @@
 import { Template } from 'meteor/templating'
 import { FlowRouter } from 'meteor/ostrio:flow-router-extra'
-import { displayUserAvatar, getUserSetting, getGlobalSetting } from '../../utils/frontend_helpers'
+import { displayUserAvatar, getUserSetting, getGlobalSetting, showErrorToast } from '../../utils/frontend_helpers'
+
+import { t } from '../../utils/i18n.js'
 
 import './navbar.html'
 import '../pages/track/components/timetracker.js'
@@ -19,7 +21,7 @@ Template.navbar.onRendered(function settingsRendered() {
   templateInstance.autorun(() => {
     if (!Meteor.loggingIn() && Meteor.user()
         && Meteor.user().profile && this.subscriptionsReady()) {
-      templateInstance.$('#timeunit').val(getUserSetting('timeunit'))
+      templateInstance.$('#timeunitnavbar').val(getUserSetting('timeunit'))
     }
   })
 })
@@ -37,10 +39,15 @@ Template.navbar.events({
   },
   'change #timeunitnavbar': (event, templateInstance) => {
     event.preventDefault()
-    Meteor.call('updateTimeUnit', { timeunit: templateInstance.$('#timeunitnavbar').val() }, (error, result) => {
+    const select = event.currentTarget
+    select.disabled = true
+    Meteor.call('updateTimeUnit', { timeunit: select.value }, (error) => {
       if (error) {
         console.error(error)
+        select.value = getUserSetting('timeunit')
+        showErrorToast(t('notifications.unknown_error'))
       }
+      select.disabled = false
     })
   },
 })
