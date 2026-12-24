@@ -117,7 +117,8 @@ Template.projectTasks.onRendered(() => {
   templateInstance.preventTodayButtonSubmit = preventTodayButtonSubmit
   window.addEventListener('resize', fitGanttContainer)
   templateInstance.autorun(() => {
-    if (templateInstance.subscriptionsReady() && i18nReady.get() && tasks.count() > 0) {
+    if (templateInstance.subscriptionsReady() && i18nReady.get()
+      && (tasks.count() > 0 || templateInstance.datatable || templateInstance.ganttchart)) {
       const columns = [
         {
           name: t('project.default_task'),
