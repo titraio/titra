@@ -165,7 +165,9 @@ Template.detailtimetable.onCreated(function workingtimetableCreated() {
 Template.detailtimetable.onRendered(() => {
   const templateInstance = Template.instance()
   dayjs.extend(utc)
-  templateInstance.autorun(() => {
+  templateInstance.autorun((computation) => {
+    let invalidated = false
+    computation.onInvalidate(() => { invalidated = true })
     const subscriptions = templateInstance.reportSubscriptions.get()
     if (subscriptions.length && subscriptions.every((subscription) => subscription.ready()) && i18nReady.get()
       && templateInstance.selector.get()) {
@@ -410,7 +412,10 @@ Template.detailtimetable.onRendered(() => {
             }
             try {
               window.requestAnimationFrame(() => {
-                templateInstance.datatable = new DataTable('#datatable-container', datatableConfig)
+                if (invalidated || templateInstance.view.isDestroyed || templateInstance.datatable) return
+                const container = templateInstance.find('#datatable-container')
+                if (!container?.isConnected) return
+                templateInstance.datatable = new DataTable(container, datatableConfig)
               })
             } catch (error) {
               console.error(`Caught error: ${error}`)
