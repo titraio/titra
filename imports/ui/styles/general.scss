@@ -211,6 +211,8 @@ g.chart-legend {
 }
 #cal {
     margin-top: .5rem;
+    // Give day numbers and the standard more-events control room on mobile.
+    .titra-month-day-row { min-height: 3rem; }
     .fc-event {
         color: #292b2c;
         font-size: 80%;
