@@ -10,6 +10,7 @@
     "@babel/runtime": "^8.1.8",
     "@dashboardcode/bsmultiselect": "^1.1.18",
     "@fortawesome/fontawesome-free": "^7.3.1",
+    "@litejs/xlsx": "26.11.0",
     "@popperjs/core": "^2.11.8",
     "@swc/helpers": "^0.5.24",
     "adm-zip": "^0.6.1",
@@ -40,8 +41,7 @@
     "raw-body": "^4.0.0",
     "sortablejs": "^1.15.7",
     "temporal-polyfill": "^1.0.9",
-    "tiny-date-picker": "^3.2.8",
-    "write-excel-file": "4.1.1"
+    "tiny-date-picker": "^3.2.8"
   },
   "devDependencies": {
     "@babel/eslint-parser": "^8.1.8",
