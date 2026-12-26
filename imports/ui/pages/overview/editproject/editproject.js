@@ -200,7 +200,12 @@ Template.editproject.events({
             FlowRouter.go('projectlist')
             showToast(t('notifications.project_delete_success'))
           } else {
-            console.error(error)
+            templateInstance.deletion.set(false)
+            if (error.error === 'project-has-time-entries') {
+              showToast(t('notifications.project_delete_has_time_entries'))
+            } else {
+              console.error(error)
+            }
           }
         })
       }
@@ -250,8 +255,13 @@ Template.editproject.events({
     templateInstance.$('.js-customer-results').removeClass('d-none')
     templateInstance.$('#customer').removeClass('is-invalid')
   },
-  'blur #customer': (event, templateInstance) => {
-    templateInstance.$('.js-customer-results').addClass('d-none')
+  'focusout #customer, focusout .js-customer-result': (event, templateInstance) => {
+    const next = event.relatedTarget
+    const input = templateInstance.find('#customer')
+    const results = templateInstance.find('.js-customer-results')
+    if (next !== input && !results.contains(next)) {
+      results.classList.add('d-none')
+    }
   },
   'keydown #customer': (event, templateInstance) => {
     if (event.keyCode === 13) {
@@ -280,7 +290,7 @@ Template.editproject.events({
     event.stopPropagation()
     // enter key
     if (event.keyCode === 13) {
-      templateInstance.$('#customer').val(templateInstance.$(event.currentTarget).children('.js-customer-name').text())
+      templateInstance.$('#customer').val(templateInstance.$(event.currentTarget).children('.js-customer-name').text()).focus()
       templateInstance.$('.js-customer-results').addClass('d-none')
     } else if ((event.keyCode === 40 || event.keyCode === 9) // tab or down key
       && event.currentTarget.nextElementSibling) {
@@ -288,8 +298,8 @@ Template.editproject.events({
     } else if (event.keyCode === 38 && event.currentTarget.previousElementSibling) { // up key
       templateInstance.$(event.currentTarget.previousElementSibling).focus()
     } else if (event.keyCode === 27) { // escape key
-      templateInstance.$('.js-customer-results').addClass('d-none')
       templateInstance.$('#customer').focus()
+      templateInstance.$('.js-customer-results').addClass('d-none')
     }
   },
 })

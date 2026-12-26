@@ -444,6 +444,7 @@
     "project_update_success": "Proyecto actualizado",
     "project_create_success": "Proyecto creado",
     "project_delete_success": "Proyecto eliminado",
+    "project_delete_has_time_entries": "Este proyecto tiene registros de tiempo y no se puede eliminar. Archívalo en su lugar.",
     "project_archive_success": "Proyecto archivado",
     "project_restore_success": "Proyecto restaurado",
     "settings_saved_success": "Configuraciones guardadas",

@@ -268,7 +268,7 @@ Template.dashboard.helpers({
   },
   projectName: () => (Projects.findOne() ? Projects.findOne().name : false),
   formatDate: (date) => dayjs.utc(date).format(getGlobalSetting('dateformatVerbose')),
-  period: () => periodToString(Dashboards.findOne().timePeriod),
+  period: () => periodToString(Dashboards.findOne()?.timePeriod),
   hasPassword: () => {
     const instance = Template.instance();
     return instance.hasPassword.get();

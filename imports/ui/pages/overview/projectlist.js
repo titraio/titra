@@ -26,8 +26,10 @@ Template.projectlist.onCreated(function createProjectList() {
     this.period.set(value);
   })
   this.autorun(async () => {
-    if(this.period.get() !== 'all') {
-      const {startDate, endDate} = await periodToDates(templateInstance.period.get())
+    const period = this.period.get()
+    if (period !== 'all') {
+      const { startDate, endDate } = await periodToDates(period)
+      if (this.view.isDestroyed || this.period.get() !== period) return
       this.startDate.set(startDate)
       this.endDate.set(endDate)
     }
@@ -112,7 +114,11 @@ Template.projectlist.events({
         if (!error) {
           showToast(t('notifications.project_delete_success'))
         } else {
-          console.error(error)
+          if (error.error === 'project-has-time-entries') {
+            showToast(t('notifications.project_delete_has_time_entries'))
+          } else {
+            console.error(error)
+          }
         }
       })
     }

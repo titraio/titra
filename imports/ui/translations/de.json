@@ -451,6 +451,7 @@
     "project_update_success": "Projekt aktualisiert",
     "project_create_success": "Projekt erstellt",
     "project_delete_success": "Projekt gelöscht",
+    "project_delete_has_time_entries": "Dieses Projekt enthält Zeitbuchungen und kann nicht gelöscht werden. Archiviere es stattdessen.",
     "project_archive_success": "Projekt archiviert",
     "project_restore_success": "Projekt wiederhergestellt",
     "settings_saved_success": "Einstellungen gespeichert",

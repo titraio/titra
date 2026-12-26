@@ -285,7 +285,7 @@ Template.weektablerow.helpers({
   },
   tasks() {
     const sortedResult = Template.instance().methodTimeEntries?.get()
-    .map((entry) => ({ _id: entry._id.split('|')[1], entries: entry.entries })).concat(Template.instance().tempTimeEntries.get()).sort((a, b) => a._id.localeCompare(b._id))
+    .map((entry) => ({ _id: entry.entries[0]?.task ?? entry._id.slice(entry._id.indexOf('|') + 1), entries: entry.entries })).concat(Template.instance().tempTimeEntries.get()).sort((a, b) => a._id.localeCompare(b._id))
     return sortedResult
   },
   getHoursForDay(day, task) {

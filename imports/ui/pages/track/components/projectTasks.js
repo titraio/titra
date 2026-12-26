@@ -117,7 +117,8 @@ Template.projectTasks.onRendered(() => {
   templateInstance.preventTodayButtonSubmit = preventTodayButtonSubmit
   window.addEventListener('resize', fitGanttContainer)
   templateInstance.autorun(() => {
-    if (templateInstance.subscriptionsReady() && i18nReady.get() && tasks.count() > 0) {
+    if (templateInstance.subscriptionsReady() && i18nReady.get()
+      && (tasks.count() > 0 || templateInstance.datatable || templateInstance.ganttchart)) {
       const columns = [
         {
           name: t('project.default_task'),
@@ -214,8 +215,13 @@ Template.projectTasks.onRendered(() => {
           })
         })
       } else {
-        window.requestAnimationFrame(() => {
-          templateInstance.datatable.refresh(data, columns)
+        const datatable = templateInstance.datatable
+        if (templateInstance.datatableRefreshFrame !== undefined) {
+          window.cancelAnimationFrame(templateInstance.datatableRefreshFrame)
+        }
+        templateInstance.datatableRefreshFrame = window.requestAnimationFrame(() => {
+          templateInstance.datatableRefreshFrame = undefined
+          if (templateInstance.datatable === datatable) datatable.refresh(data, columns)
         })
       }
       const ganttTasks = tasks.fetch()?.map((task) => (
@@ -286,6 +292,10 @@ Template.projectTasks.events({
 
 Template.projectTasks.onDestroyed(() => {
   const templateInstance = Template.instance()
+  if (templateInstance.datatableRefreshFrame !== undefined) {
+    window.cancelAnimationFrame(templateInstance.datatableRefreshFrame)
+    templateInstance.datatableRefreshFrame = undefined
+  }
   window.removeEventListener('resize', templateInstance.ganttResizeHandler)
   templateInstance.ganttElement?.removeEventListener('click', templateInstance.preventTodayButtonSubmit)
   try {

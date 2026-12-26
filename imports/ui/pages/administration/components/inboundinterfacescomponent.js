@@ -1,6 +1,13 @@
 import './inboundinterfacescomponent.html'
 import InboundInterfaces from '../../../../api/inboundinterfaces/inboundinterfaces'
-import { showToast } from '../../../../utils/frontend_helpers'
+import { showToast, showErrorToast } from '../../../../utils/frontend_helpers'
+import { t } from '../../../../utils/i18n.js'
+
+function resetInboundInterfaceForm(templateInstance) {
+  templateInstance.$('form').get(0).reset()
+  templateInstance.$('.js-update-inbound-interface').addClass('d-none')
+  templateInstance.$('.js-add-inbound-interface').removeClass('d-none')
+}
 
 Template.inboundinterfacescomponent.onCreated(function inboundinterfacesCreated() {
   this.subscribe('inboundinterfaces')
@@ -17,14 +24,11 @@ Template.inboundinterfacescomponent.events({
       name: templateInstance.$('#name').val(), description: templateInstance.$('#description').val(), processData: templateInstance.$('#processData').val(), active: templateInstance.$('#isActive').is(':checked'),
     }, (error, result) => {
       if (error) {
+        showErrorToast(error.reason || error.message)
         console.error(error)
       } else {
-        showToast(result)
-        templateInstance.$('#_id').val('')
-        templateInstance.$('#name').val('')
-        templateInstance.$('#description').val('')
-        templateInstance.$('#processData').val('')
-        templateInstance.$('#isActive').val(false)
+        showToast(t(result))
+        resetInboundInterfaceForm(templateInstance)
       }
     })
   },
@@ -34,14 +38,11 @@ Template.inboundinterfacescomponent.events({
       _id: templateInstance.$('#_id').val(), name: templateInstance.$('#name').val(), description: templateInstance.$('#description').val(), processData: templateInstance.$('#processData').val(), active: templateInstance.$('#isActive').is(':checked'),
     }, (error, result) => {
       if (error) {
+        showErrorToast(error.reason || error.message)
         console.error(error)
       } else {
-        showToast(result)
-        templateInstance.$('#_id').val('')
-        templateInstance.$('#name').val('')
-        templateInstance.$('#description').val('')
-        templateInstance.$('#processData').val('')
-        templateInstance.$('#isActive').prop('checked', false)
+        showToast(t(result))
+        resetInboundInterfaceForm(templateInstance)
       }
     })
   },
@@ -60,14 +61,15 @@ Template.inboundinterfacescomponent.events({
     event.preventDefault()
     Meteor.call('inboundinterfaces.remove', { _id: templateInstance.$(event.currentTarget).data('interface-id') }, (error, result) => {
       if (error) {
+        showErrorToast(error.reason || error.message)
         console.error(error)
       } else {
-        showToast(result)
+        showToast(t(result))
       }
     })
   },
   'click .js-reset': (event, templateInstance) => {
-    templateInstance.$('.js-update-inbound-interface').addClass('d-none')
-    templateInstance.$('.js-add-inbound-interface').removeClass('d-none')
+    event.preventDefault()
+    resetInboundInterfaceForm(templateInstance)
   },
 })

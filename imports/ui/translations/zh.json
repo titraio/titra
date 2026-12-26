@@ -444,6 +444,7 @@
     "project_update_success": "项目已更新",
     "project_create_success": "项目已创建",
     "project_delete_success": "项目已删除",
+    "project_delete_has_time_entries": "此项目包含工时记录，无法删除。请改为归档此项目。",
     "project_archive_success": "项目已归档",
     "project_restore_success": "项目已恢复",
     "settings_saved_success": "设置已保存",

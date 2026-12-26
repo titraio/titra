@@ -1,6 +1,7 @@
 import { FlowRouter } from 'meteor/ostrio:flow-router-extra'
 import { DDP } from 'meteor/ddp-client'
 import { Mongo } from 'meteor/mongo'
+import { Tracker } from 'meteor/tracker'
 import './tasksearch.html'
 import './taskSelectPopup.js'
 import { t } from '../../../../utils/i18n.js'
@@ -10,10 +11,34 @@ import Projects from '../../../../api/projects/projects.js'
 import { getGlobalSetting, getUserSetting, showToast } from '../../../../utils/frontend_helpers'
 import Autocomplete from '../../../../utils/autocomplete'
 
+function removeTaskDialog(templateInstance) {
+  const view = templateInstance.taskSelectPopup
+  if (!view) return
+  templateInstance.taskSelectPopup = null
+  const dialog = $(view.firstNode())
+  if (dialog.hasClass('show')) dialog.modal('hide')
+  dialog.modal('dispose')
+  Blaze.remove(view)
+}
+
 Template.tasksearch.events({
-  'click .js-show-task-select-popup': (event) => {
+  'click .js-show-task-select-popup': (event, templateInstance) => {
     event.preventDefault()
-    $('#taskSelectPopup').modal('show')
+    if (templateInstance.taskSelectPopup) return
+    templateInstance.$('.js-tasksearch-results').addClass('d-none')
+    const view = Blaze.renderWithData(Template.taskSelectPopup, {
+      projectId: templateInstance.data?.projectId,
+      selectTask(task) {
+        templateInstance.$('.js-tasksearch-results').addClass('d-none')
+        templateInstance.$('.js-tasksearch-input').val(task)
+      },
+      close: () => removeTaskDialog(templateInstance),
+    }, document.body)
+    templateInstance.taskSelectPopup = view
+    Tracker.afterFlush(() => {
+      if (templateInstance.taskSelectPopup !== view) return
+      $(view.firstNode()).modal('show')
+    })
   },
   'keyup .js-tasksearch-input': (event, templateInstance) => {
     event.preventDefault()
@@ -148,15 +173,6 @@ Template.tasksearch.onCreated(function tasksearchcreated() {
     this.subscribe('mytasks', { filter: this.filter.get(), projectId: this.data?.projectId.get() ? this.data?.projectId.get() : FlowRouter.getParam('projectId') })
   })
   this.autorun(() => {
-    if (this.data?.projectId.get()) {
-      this.taskSelectPopup = Blaze.renderWithData(
-        Template.taskSelectPopup,
-        { projectId: this.data?.projectId },
-        document.body,
-      )
-    }
-  })
-  this.autorun(() => {
     if (this.subscriptionsReady()) {
       let data = []
       if (!Template.instance().filter.get() || Template.instance().filter.get() === '') {
@@ -213,8 +229,6 @@ Template.tasksearch.helpers({
     ? Template.instance()?.data?.projectId?.get() : false),
   taskRate: () => Timecards.findOne({ _id: Template.instance().data.tcid?.get() })?.taskRate,
 })
-Template.tasksearch.onRendered(() => {
-  Template.instance().$('#edit-tc-entry-modal').on('hidden.bs.modal', () => {
-    Blaze.remove(Template.instance().taskSelectPopup)
-  })
+Template.tasksearch.onDestroyed(function tasksearchDestroyed() {
+  removeTaskDialog(this)
 })

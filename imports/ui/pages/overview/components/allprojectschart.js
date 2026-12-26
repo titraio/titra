@@ -54,12 +54,15 @@ Template.allprojectschart.helpers({
   showNotBillableTime: () => Template.instance().includeNotBillableTime.get(),
   async projectCount() {
     const selector = {}
-    if(Template.instance().period?.get() && Template.instance().period.get() !== 'all'){
-      const {startDate, endDate} = await periodToDates(Template.instance().period.get())
+    const templateInstance = Template.instance()
+    const period = templateInstance.period?.get()
+    const showArchived = templateInstance.showArchived?.get()
+    if (period && period !== 'all') {
+      const { startDate, endDate } = await periodToDates(period)
       selector.$and = [{ $or: [ { startDate: { $exists: false } }, { startDate: { $gte: startDate } }] },
       { $or: [{ endDate: {$exists: false } }, { endDate: { $lte: endDate } }] }]
     }
-    if(!Template.instance().showArchived?.get()) {
+    if (!showArchived) {
       if(selector.$and) {
         selector.$and.push({ $or: [{ archived: { $exists: false } }, { archived: false }] })
       } else {

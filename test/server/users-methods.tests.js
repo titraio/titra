@@ -6,7 +6,7 @@ import WebhookVerification from '../../imports/api/webhookverification/webhookve
 import {
   adminCreateUser, adminDeleteUser, adminToggleUserAdmin, adminToggleUserState, adminUserStats,
   claimAdmin, getUserVerificationStatus, getUserVerificationUrl, resetUserSettings,
-  setCustomPeriodDates, setTimer, updateProfile, updateSettings,
+  setCustomPeriodDates, setTimer, updateProfile, updateSettings, updateTimeUnit,
 } from '../../imports/api/users/server/methods.js'
 
 describe('User accounts and preferences (server)', function () {
@@ -45,6 +45,16 @@ describe('User accounts and preferences (server)', function () {
     profile = (await Meteor.users.findOneAsync(caller.userId)).profile
     assert.equal(profile.hoursToDays, undefined)
     assert.equal(profile.name, 'Caller')
+  })
+
+  it('changes only the current user time unit to one of the three supported choices', async function () {
+    for (const timeunit of ['m', 'd', 'h']) {
+      await updateTimeUnit._execute(caller, { timeunit })
+      assert.deepEqual((await Meteor.users.findOneAsync(caller.userId)).profile, { name: 'Caller', timeunit })
+      assert.deepEqual((await Meteor.users.findOneAsync(other.userId)).profile, { name: 'Other' })
+    }
+    assert.throws(() => updateTimeUnit._execute(caller, { timeunit: 'invalid' }), /Match error/)
+    assert.deepEqual((await Meteor.users.findOneAsync(caller.userId)).profile, { name: 'Caller', timeunit: 'h' })
   })
 
   it('stores the custom period and clears timer data when the timer is reset', async function () {
