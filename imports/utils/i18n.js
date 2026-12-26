@@ -45,6 +45,9 @@ import(`dayjs/locale/en-gb`).then((locale) => {
 })
 
 const loadLanguage = (language, i18nextDebugMode) => {
+  // Ukrainian uses the standard browser/Day.js code but the catalog predates it.
+  const locale = language === 'ukr' ? 'uk' : language
+  const catalog = locale === 'uk' ? 'ukr' : locale
   // Meteor.js is not very smart
   // eslint-disable-next no-constant-condition
   if (false) {
@@ -63,10 +66,10 @@ const loadLanguage = (language, i18nextDebugMode) => {
     import('../ui/translations/es.json')
     import('dayjs/locale/es')
   }
-  import(`../ui/translations/${language}.json`).then((lang) => {
+  import(`../ui/translations/${catalog}.json`).then((lang) => {
     i18nReady.set(false)
     setup(lang.default, language, i18nextDebugMode)
-    import(`dayjs/locale/${language}`).then((locale) => {
+    import(`dayjs/locale/${locale}`).then((locale) => {
       if (!locale.weekdaysMin) {
         weekDaysMin.set(fallbackLocale.weekdaysMin)
       } else {
@@ -74,11 +77,11 @@ const loadLanguage = (language, i18nextDebugMode) => {
       }
       months.set(locale.months)
       import('dayjs').then((dayjs) => {
-        dayjs.locale(language)
+        dayjs.locale(locale)
       })
     })
     i18nReady.set(true)
-    $('html').attr('lang', language)
+    $('html').attr('lang', locale)
   }).catch(() => {
     import('../ui/translations/en.json').then((lang) => {
       if (i18nextDebugMode) {

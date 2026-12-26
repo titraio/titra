@@ -221,9 +221,9 @@ Template.dashboardList.events({
     if (confirm(t('administration.confirm_delete'))) {
       Meteor.call('removeDashboard', { dashboardId }, (err, result) => {
         if (err) {
-          showErrorToast(`Could not remove dashboard. \n${err.reason}`)
+          showErrorToast(t('dashboard.removeDashboardFailed'))
         } else {
-          showToast('Dashboard removed successfully')
+          showToast(t('dashboard.removedSuccessfully'))
         }
       })
     }
@@ -282,9 +282,9 @@ Template.dashboardList.events({
       password: password || undefined,
     }, (err, res) => {
       if (err) {
-        showErrorToast(`Failed: ${err.reason || 'Update failed'}`)
+        showErrorToast(t(err.error === 'slug-exists' ? 'dashboard.slugTaken' : 'dashboard.updateFailed'))
       } else {
-        showToast('Dashboard updated sucessfully')
+        showToast(t('dashboard.updatedSuccessfully'))
         template.editingDashboard.set(null)
         document.querySelector('.js-dashboard-modal .btn-close')?.click()
       }

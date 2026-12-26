@@ -16,6 +16,7 @@ Template.timeline.onCreated(function timelineCreated() {
   this.dateRange = new ReactiveVar([])
   this.projectList = new ReactiveVar([])
   this.timesheetData = new ReactiveVar([])
+  this.periodTimecardsSub = new ReactiveVar()
   this.tcid = new ReactiveVar()
   this.selectedProjectId = new ReactiveVar()
   this.selectedDate = new ReactiveVar()
@@ -27,18 +28,18 @@ Template.timeline.onCreated(function timelineCreated() {
   })
   this.autorun(() => {
     if (this.startDate.get() && this.endDate.get()) {
-      this.periodTimecardsSub = this.subscribe(
+      this.periodTimecardsSub.set(this.subscribe(
         'periodTimecards',
         {
           startDate: this.startDate.get().toDate(),
           endDate: this.endDate.get().toDate(),
           userId: Meteor.userId(),
         },
-      )
+      ))
     }
   })
   this.autorun(() => {
-    if (this.periodTimecardsSub.ready()) {
+    if (this.periodTimecardsSub.get()?.ready()) {
       const timecards = Timecards.find({}).fetch()
       const projects = [...new Set(timecards.map((entry) => entry.projectId))]
       this.projectList.set(projects)

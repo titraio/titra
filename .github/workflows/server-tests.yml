@@ -5,6 +5,10 @@ on:
     branches: [master, tests/meteor-server-foundation]
   workflow_dispatch:
   workflow_call:
+    outputs:
+      coverage_badge:
+        description: Shields JSON for the measured Server API line coverage
+        value: ${{ jobs.server-tests.outputs.coverage_badge }}
 
 permissions:
   contents: read
@@ -35,6 +39,8 @@ jobs:
     if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.version.outputs.new_version == 'true') || (github.event_name != 'pull_request' && needs.version.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      coverage_badge: ${{ steps.coverage-badge.outputs.coverage_badge }}
     env:
       TITRA_SERVER_API_MIN_LINES: '90'
       TZ: UTC
@@ -44,8 +50,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test release version checks
-        run: node --test test/tooling/release-version.test.cjs
+      - name: Test release tooling
+        run: node --test test/tooling/release-version.test.cjs test/tooling/coverage-badge.test.cjs
 
       - name: Install the pinned Meteor release
         shell: bash
@@ -61,6 +67,10 @@ jobs:
 
       - name: Run server tests and enforce 90% line coverage
         run: meteor npm run test:server -- --coverage
+
+      - name: Read the passing Server API line coverage
+        id: coverage-badge
+        run: node test/tooling/coverage-badge.cjs test/coverage/server/coverage-summary.json >> "$GITHUB_OUTPUT"
 
       - name: Save server coverage reports
         if: always()
