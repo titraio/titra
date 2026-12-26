@@ -209,6 +209,8 @@ g.chart-legend {
 .dp {
   z-index: 1200;
 }
+// Calendar tooltips are informational; do not intercept calendar popover controls.
+.titra-calendar-tooltip { pointer-events: none; }
 #cal {
     margin-top: .5rem;
     // Give day numbers and the standard more-events control room on mobile.

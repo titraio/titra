@@ -109,6 +109,7 @@ Template.calendar.onRendered(() => {
           Tooltip.getOrCreateInstance(info.el, {
             html: true,
             placement: 'right',
+            customClass: 'titra-calendar-tooltip',
             trigger: 'manual',
             title: `<span>${title}</span>`,
           }).show()
