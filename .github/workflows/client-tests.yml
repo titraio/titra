@@ -1,0 +1,75 @@
+name: Client tests and coverage
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Check PR release version
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      new_version: ${{ steps.version.outputs.new_version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .github/release-version.cjs
+
+  client-tests:
+    needs: version
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.version.outputs.new_version == 'true') || (github.event_name != 'pull_request' && needs.version.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DO_NOT_TRACK: '1'
+      TITRA_CLIENT_MIN_LINES: '90'
+      TZ: UTC
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Test the exact client coverage gate
+        run: node --test test/tooling/client-line-gate.test.cjs
+
+      - name: Install the pinned Meteor release
+        shell: bash
+        run: |
+          release=$(cut -d@ -f2 < .meteor/release)
+          [[ "$release" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          curl -fsSL --retry 3 "https://install.meteor.com/?release=$release" -o "$RUNNER_TEMP/install-meteor.sh"
+          bash "$RUNNER_TEMP/install-meteor.sh"
+          echo "$HOME/.meteor" >> "$GITHUB_PATH"
+
+      - name: Install locked dependencies and Chromium
+        run: |
+          meteor npm ci
+          meteor npm exec -- playwright install --with-deps chromium
+
+      - name: Run client tests and enforce 90% line coverage
+        run: meteor npm run test:client -- --coverage
+
+      - name: Save independent client coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-line-coverage
+          path: test/coverage/client/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -43,10 +43,15 @@ jobs:
     if: needs.version.outputs.new_version == 'true'
     uses: ./.github/workflows/server-tests.yml
 
+  client-tests:
+    needs: version
+    if: needs.version.outputs.new_version == 'true'
+    uses: ./.github/workflows/client-tests.yml
+
   docker-build:
     name: Build and smoke-test linux/${{ matrix.arch }}
-    needs: [version, server-tests]
-    if: needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success'
+    needs: [version, server-tests, client-tests]
+    if: needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success' && needs.client-tests.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -95,8 +100,8 @@ jobs:
 
   release:
     name: Publish tested Docker images and GitHub release
-    needs: [version, server-tests, docker-build]
-    if: github.repository == 'titraio/titra' && github.ref == 'refs/heads/master' && needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success' && needs.docker-build.result == 'success'
+    needs: [version, server-tests, client-tests, docker-build]
+    if: github.repository == 'titraio/titra' && github.ref == 'refs/heads/master' && needs.version.outputs.new_version == 'true' && needs.server-tests.result == 'success' && needs.client-tests.result == 'success' && needs.docker-build.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
