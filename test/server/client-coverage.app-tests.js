@@ -30,6 +30,18 @@ if (Meteor.isAppTest && process.env.TITRA_CLIENT_TEST_FIXTURES === '1'
       const bookings = await Timecards.find({ projectId, userId: this.userId }, { fields: { _id: 1 } }).fetchAsync()
       return bookings.map(({ _id }) => _id)
     },
+    // Age an existing synthetic timer instead of allowing callers to choose
+    // the production timestamp. The method is available only in the loopback app test.
+    async 'titra-test:ageRunningTimer'() {
+      const user = this.userId && await Meteor.users.findOneAsync(this.userId, { fields: { emails: 1, profile: 1 } })
+      if (!user?.emails?.[0]?.address || !/^titra-client-[A-Za-z0-9]+@example\.invalid$/.test(user.emails[0].address)
+        || !(user.profile?.timer instanceof Date)) {
+        throw new Meteor.Error('invalid-client-test-fixture')
+      }
+      const timestamp = new Date(Date.now() - 12 * 60 * 1000)
+      await Meteor.users.updateAsync({ _id: this.userId, 'profile.timer': user.profile.timer }, { $set: { 'profile.timer': timestamp } })
+      return timestamp
+    },
     // Simulate a historical dashboard record only in the isolated test database.
     // The usual method validation still applies to every production request.
     async 'titra-test:legacyDashboardPeriod'({ projectId, dashboardId }) {

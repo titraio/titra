@@ -378,7 +378,7 @@ export function dashboardCases() {
 
           const chart = visible('.js-linechart-container')
           const line = visible('svg', chart)
-          const bars = [...line.querySelectorAll('rect[data-point-index]')]
+          const bars = [...line.querySelectorAll('rect[data-point-index], path.bar[data-point-index]')]
           expect(bars, 'one bar groups entries on the same day').to.have.length(1)
           const bounds = bars[0].getBoundingClientRect()
           bars[0].dispatchEvent(new MouseEvent('mousemove', {

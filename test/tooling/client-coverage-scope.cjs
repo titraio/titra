@@ -7,6 +7,7 @@ const browserEntries = [
   'imports/utils/debugLog.js',
   'imports/utils/excelExport.js',
   'imports/utils/frontend_helpers.js',
+  'imports/utils/frappecharts.js',
   'imports/utils/google/google_client.js',
   'imports/utils/hex2rgba.js',
   'imports/utils/holiday.js',
@@ -18,6 +19,7 @@ const browserEntries = [
   'imports/utils/oidc/oidc_helper.js',
   'imports/utils/periodHelpers.js',
   'imports/utils/sanitizer.js',
+  'imports/utils/timeentrydate.js',
   'public/sw.js',
 ]
 const roots = ['client/**/*.js', 'imports/startup/client/**/*.js', 'imports/ui/**/*.js', ...browserEntries]

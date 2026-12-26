@@ -36,7 +36,11 @@ export function monthCalendarCases() {
       }
       FlowRouter.go('tracktime', { projectId }, { view: 'd', date: day })
       await waitFor(() => {
-        visible(trackingForm)
+        expect(FlowRouter.getParam('projectId')).to.equal(projectId)
+        expect(FlowRouter.getQueryParam('view')).to.equal('d')
+        expect(FlowRouter.getQueryParam('date')).to.equal(day)
+        const form = visible(trackingForm)
+        visible('.js-tracktime-projectselect .js-target-project[data-value="' + projectId + '"]', form)
         enabled('.js-month')
       })
       enabled('.js-month').click()
@@ -95,7 +99,13 @@ export function monthCalendarCases() {
       })
       expect(await Meteor.callAsync('titra-test:fixtureTimecardIds', projectId)).to.have.length(tasks.length)
       FlowRouter.go('tracktime', { projectId }, { view: 'd', date: day })
-      await waitFor(() => enabled('.js-month')).then(button => button.click())
+      await waitFor(() => {
+        expect(FlowRouter.getParam('projectId')).to.equal(projectId)
+        expect(FlowRouter.getQueryParam('view')).to.equal('d')
+        expect(FlowRouter.getQueryParam('date')).to.equal(day)
+        visible('.js-tracktime-projectselect .js-target-project[data-value="' + projectId + '"]', visible(trackingForm))
+        return enabled('.js-month')
+      }).then(button => button.click())
       popup = await openOverflow()
       leafText(popup, task)
       const close = await waitFor(() => {

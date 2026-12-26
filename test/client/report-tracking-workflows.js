@@ -245,8 +245,9 @@ export function reportTrackingCases() {
       await setTimePreferences('m', 2, 0)
       await updateStartTimeSetting(true)
       // Seed an ordinary timer already running for 12 minutes, as if the browser had been closed.
-      const timestamp = new Date(Date.now() - 12 * 60 * 1000)
-      await Meteor.callAsync('setTimer', { timestamp, project: projectId, task, startTime })
+      await Meteor.callAsync('setTimer', { timestamp: new Date(), project: projectId, task, startTime,
+        entryDay: day, entryDate: new Date(day + 'T10:15:00Z') })
+      const timestamp = await Meteor.callAsync('titra-test:ageRunningTimer')
       FlowRouter.go('profile')
       await waitFor(() => {
         visible('#avatarColor')
