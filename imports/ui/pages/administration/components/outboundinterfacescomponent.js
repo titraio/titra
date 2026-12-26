@@ -1,7 +1,13 @@
 import './outboundinterfacescomponent.html'
 import OutboundInterfaces from '../../../../api/outboundinterfaces/outboundinterfaces'
-import { showToast } from '../../../../utils/frontend_helpers'
+import { showToast, showErrorToast } from '../../../../utils/frontend_helpers'
 import { t } from '../../../../utils/i18n.js'
+
+function resetOutboundInterfaceForm(templateInstance) {
+    templateInstance.$('form').get(0).reset()
+    templateInstance.$('.js-update-outbound-interface').addClass('d-none')
+    templateInstance.$('.js-create-outbound-interface').removeClass('d-none')
+}
 
 Template.outboundinterfacescomponent.onCreated(function outboundinterfacesCreated() {
     this.subscribe('outboundinterfaces')
@@ -23,14 +29,10 @@ Template.outboundinterfacescomponent.events({
                 faIcon: templateInstance.$('#faIcon').val(),
             }, (error) => {
                 if (error) {
-                    showToast(error)
+                    showErrorToast(error.reason || error.message)
                     console.error(error)
                 } else {
-                    templateInstance.$('#_id').val('')
-                    templateInstance.$('#name').val('')
-                    templateInstance.$('#description').val('')
-                    templateInstance.$('#processData').val('')
-                    templateInstance.$('#isActive').prop('checked', false)
+                    resetOutboundInterfaceForm(templateInstance)
             }
         })
     },
@@ -46,16 +48,11 @@ Template.outboundinterfacescomponent.events({
                 faIcon: templateInstance.$('#faIcon').val(),
             }, (error) => {
                 if (error) {
-                    showToast(error)
+                    showErrorToast(error.reason || error.message)
                     console.error(error)
                 } else {
                     showToast(t('notifications.success'))
-                    templateInstance.$('#_id').val('')
-                    templateInstance.$('#name').val('')
-                    templateInstance.$('#description').val('')
-                    templateInstance.$('#processData').val('')
-                    templateInstance.$('#isActive').prop('checked', false)
-                    templateInstance.$('#faIcon').val('')
+                    resetOutboundInterfaceForm(templateInstance)
             }
         })
     },
@@ -70,12 +67,16 @@ Template.outboundinterfacescomponent.events({
         templateInstance.$('.js-update-outbound-interface').removeClass('d-none')
         templateInstance.$('.js-create-outbound-interface').addClass('d-none')
     },
+    'click button[type=reset]'(event, templateInstance) {
+        event.preventDefault()
+        resetOutboundInterfaceForm(templateInstance)
+    },
     'click .js-delete-outbound-interface'(event, templateInstance) {
         event.preventDefault()
         const _id = templateInstance.$(event.currentTarget).data('interface-id')
         Meteor.call('outboundinterfaces.remove', { _id }, (error) => {
             if (error) {
-                showToast(error)
+                showErrorToast(error.reason || error.message)
                 console.error(error)
             } else {
                 showToast(t('notifications.success'))
