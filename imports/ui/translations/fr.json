@@ -564,10 +564,11 @@
     "webhook_verification": "Vérification Webhook",
     "webhook_verification_interfaces": "Interfaces de vérification webhook",
     "create_edit_webhook_verification": "Créer ou modifier une interface de vérification webhook",
-    "allowed_domains": "Domaines autorisés",
-    "allowed_domains_hint": "Liste séparée par des virgules des domaines autorisés à envoyer des webhooks (ex: api.stripe.com, webhook.example.com)",
+    "allowed_domains": "Libellés d’expéditeur (anciens)",
+    "allowed_domains_hint": "Libellés historiques facultatifs. Ils n’authentifient pas les requêtes webhook.",
+    "webhook_authentication_hint": "Configurez exactement une variable d’environnement du serveur : TITRA_WEBHOOK_TOKEN pour un jeton Bearer ou TITRA_WEBHOOK_STRIPE_SIGNING_SECRET pour les signatures Stripe. Sans authentification configurée, les webhooks sont refusés.",
     "webhook_process_data": "Script de traitement webhook",
-    "webhook_processdata_hint": "Ce JavaScript sera exécuté chaque fois qu'un webhook est reçu. Le script a accès aux variables 'webhookData' (charge utile du webhook) et 'senderDomain'. Retournez un objet avec les propriétés 'action' ('complete' ou 'revoke') et 'userId' pour traiter la vérification, ou null pour ignorer le webhook.",
+    "webhook_processdata_hint": "Ce JavaScript sera exécuté chaque fois qu'un webhook est reçu. Le script a accès aux variables 'webhookData' (charge utile du webhook) et 'senderDomain'. Retournez un objet avec les propriétés 'action' ('complete' ou 'revoke') et 'userId' pour traiter la vérification, ou null pour ignorer le webhook. La variable senderDomain contient des métadonnées historiques de la requête, pas une identité d’expéditeur vérifiée.",
     "confirm_delete": "Êtes-vous sûr de vouloir supprimer cet élément ?"
   },
   "wekan": {
