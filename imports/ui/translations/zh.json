@@ -433,6 +433,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "此接口已不存在，可能已被删除。您的更改仍保留在表单中。",
     "sanity": "很抱歉, 你不可以分享所有项目，请选择单个项目进行分享",
     "dashboard_creation_failed": "大盘创建失败(错误码: {{error}}).",
     "export_failed": "导出失败(错误码: {{error}})",

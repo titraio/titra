@@ -77,7 +77,7 @@ const inboundinterfacesupdate = new ValidatedMethod({
     processData,
     active,
   }) {
-    await InboundInterfaces.updateAsync({ _id }, {
+    const affected = await InboundInterfaces.updateAsync({ _id }, {
       $set: {
         name,
         description,
@@ -85,6 +85,9 @@ const inboundinterfacesupdate = new ValidatedMethod({
         active,
       },
     })
+    if (!affected) {
+      throw new Meteor.Error('notifications.interface_not_found')
+    }
     return 'notifications.success'
   },
 })

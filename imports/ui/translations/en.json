@@ -431,6 +431,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "This interface no longer exists. It may have been deleted. Your changes remain in the form.",
     "sanity": "Sorry, but dashboards are currently limited to sharing one project. Please select a single project to share.",
     "dashboard_creation_failed": "Dashboard creation failed.",
     "export_failed": "Export failed.",

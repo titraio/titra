@@ -433,6 +433,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "Esta interfaz ya no existe. Es posible que se haya eliminado. Sus cambios se conservan en el formulario.",
     "sanity": "Lo siento, pero los paneles están actualmente limitados a compartir un solo proyecto. Por favor, selecciona un solo proyecto para compartir.",
     "dashboard_creation_failed": "Fallo en la creación del panel.",
     "export_failed": "Error en la exportación.",

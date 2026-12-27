@@ -440,6 +440,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "Diese Schnittstelle wurde nicht gefunden. Möglicherweise wurde sie inzwischen gelöscht. Ihre Eingaben bleiben im Formular erhalten.",
     "sanity": "Zu Ihrer Sicherheit ist es nicht möglich alle Daten über den gesamten Zeitraum zu teilen. Bitte wählen Sie ein Projekt aus.",
     "dashboard_creation_failed": "Die Erstellung des Dashboards ist fehlgeschlagen.",
     "export_failed": "Der Export ist fehlgeschlagen.",

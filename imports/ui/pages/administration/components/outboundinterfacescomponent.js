@@ -48,7 +48,7 @@ Template.outboundinterfacescomponent.events({
                 faIcon: templateInstance.$('#faIcon').val(),
             }, (error) => {
                 if (error) {
-                    showErrorToast(error.reason || error.message)
+                    showErrorToast(error.error === 'notifications.interface_not_found' ? t(error.error) : error.reason || error.message)
                     console.error(error)
                 } else {
                     showToast(t('notifications.success'))

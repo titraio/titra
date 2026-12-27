@@ -38,7 +38,7 @@ Template.inboundinterfacescomponent.events({
       _id: templateInstance.$('#_id').val(), name: templateInstance.$('#name').val(), description: templateInstance.$('#description').val(), processData: templateInstance.$('#processData').val(), active: templateInstance.$('#isActive').is(':checked'),
     }, (error, result) => {
       if (error) {
-        showErrorToast(error.reason || error.message)
+        showErrorToast(error.error === 'notifications.interface_not_found' ? t(error.error) : error.reason || error.message)
         console.error(error)
       } else {
         showToast(t(result))
