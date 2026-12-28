@@ -25,7 +25,7 @@ Template.webhookverificationcomponent.events({
     const processData = templateInstance.$('#processData').val()
     const active = templateInstance.$('#isActive').is(':checked')
     
-    if (!name || !description || !allowedDomains) {
+    if (!name || !description) {
       showToast(t('notifications.fields_required'))
       return
     }
@@ -81,7 +81,7 @@ return null`,
     const processData = templateInstance.$('#processData').val()
     const active = templateInstance.$('#isActive').is(':checked')
     
-    if (!name || !description || !allowedDomains || !processData) {
+    if (!name || !description || !processData) {
       showToast(t('notifications.fields_required'))
       return
     }

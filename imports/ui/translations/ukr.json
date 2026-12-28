@@ -573,10 +573,11 @@
     "webhook_verification": "Верифікація Webhook",
     "webhook_verification_interfaces": "Інтерфейси верифікації webhook",
     "create_edit_webhook_verification": "Створити або змінити інтерфейс верифікації webhook",
-    "allowed_domains": "Дозволені домени",
-    "allowed_domains_hint": "Список доменів через кому, яким дозволено надсилати webhooks (наприклад: api.stripe.com, webhook.example.com)",
+    "allowed_domains": "Позначки відправників (застарілі)",
+    "allowed_domains_hint": "Необов’язкові застарілі позначки. Вони не автентифікують запити вебхуків.",
+    "webhook_authentication_hint": "Налаштуйте рівно одну змінну середовища сервера: TITRA_WEBHOOK_TOKEN для Bearer-токена або TITRA_WEBHOOK_STRIPE_SIGNING_SECRET для підписів Stripe. Без налаштованої автентифікації вебхуки відхиляються.",
     "webhook_process_data": "Скрипт обробки webhook",
-    "webhook_processdata_hint": "Цей JavaScript буде виконуватися кожного разу при отриманні webhook. Скрипт має доступ до змінних 'webhookData' (корисне навантаження webhook) та 'senderDomain'. Поверніть об'єкт з властивостями 'action' ('complete' або 'revoke') та 'userId' для обробки верифікації, або null для ігнорування webhook.",
+    "webhook_processdata_hint": "Цей JavaScript буде виконуватися кожного разу при отриманні webhook. Скрипт має доступ до змінних 'webhookData' (корисне навантаження webhook) та 'senderDomain'. Поверніть об'єкт з властивостями 'action' ('complete' або 'revoke') та 'userId' для обробки верифікації, або null для ігнорування webhook. Змінна senderDomain містить застарілі метадані запиту, а не підтверджену ідентичність відправника.",
     "confirm_delete": "Ви впевнені, що хочете видалити цей елемент?"
   },
   "wekan": {

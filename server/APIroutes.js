@@ -1,6 +1,6 @@
 import { Match, check } from 'meteor/check'
 import { WebApp } from 'meteor/webapp'
-import { getJson } from './bodyparser'
+import { getBuffer, getJson } from './bodyparser'
 import { insertTimeCard } from '../imports/api/timecards/server/methods'
 import { buildSafePayload, sanitizeObject } from '../imports/utils/sanitizer.js'
 import {
@@ -15,6 +15,7 @@ import { findWritableTaskProject } from '../imports/api/tasks/server/projectAcce
 import { normalizeDomain } from '../imports/utils/domainHelpers.js'
 import { enabledHours, recoverUserTimer, startUserTimer, timerEnd } from '../imports/api/users/server/timerPolicy.js'
 import { getGlobalSettingAsync } from '../imports/utils/server_method_helpers.js'
+import { webhookAuthConfiguration, verifyWebhookBearer, verifyWebhookStripe } from './webhookAuthentication.js'
 
 function sendResponse(res, statusCode, message, payload) {
   const response = {}
@@ -670,7 +671,9 @@ WebApp.handlers.use('/project/task/stats/', async (req, res) => {
 /**
  * @api {post} /user/action-verification/webhook User Action Verification Webhook
  * @apiName userActionVerificationWebhook
- * @apiDescription Webhook endpoint for external services to manage user verification status
+ * @apiDescription Authenticated webhook endpoint for external services to manage user verification status. Configure exactly one server environment secret: TITRA_WEBHOOK_TOKEN (Bearer) or TITRA_WEBHOOK_STRIPE_SIGNING_SECRET (Stripe signature).
+ * @apiHeader {String} [Authorization] Bearer token when generic webhook authentication is configured.
+ * @apiHeader {String} [Stripe-Signature] Stripe signature when Stripe authentication is configured.
  * @apiGroup UserVerification
  *
  * @apiBody {Object} Any webhook payload - processing depends on configured webhook verification interface
@@ -689,132 +692,138 @@ WebApp.handlers.use('/project/task/stats/', async (req, res) => {
  *  message: "Webhook processed successfully."
  *  }
  * @apiError (400) InvalidJSON Invalid JSON received.
- * @apiError (403) DomainNotAllowed Sender domain not whitelisted.
+ * @apiError (401) AuthenticationRequired Missing or invalid webhook credentials.
+ * @apiError (405) MethodNotAllowed Only POST is accepted.
+ * @apiError (503) AuthenticationNotConfigured Webhook authentication is not configured.
  * @apiError (404) NoActiveInterface No active webhook verification interface found.
  * @apiError (500) ProcessingError Error processing webhook data.
  */
 WebApp.handlers.use('/user/action-verification/webhook/', async (req, res) => {
-  let json
-  try {
-    json = await getJson(req)
-  } catch (e) {
-    sendResponse(res, 400, `Invalid JSON received. ${e}`)
+  if (req.method !== 'POST') {
+    sendResponse(res, 405, 'Only POST is accepted.')
     return
   }
 
-  if (json) {
-    // Get sender domain/IP from request headers for validation
-    let senderDomain = req.headers['x-forwarded-for']
-                      || req.headers['x-real-ip']
-                      || req.connection.remoteAddress
-                      || req.socket.remoteAddress
-                      || (req.connection.socket ? req.connection.socket.remoteAddress : null)
-                      || 'unknown'
-
-    // If we have a reverse DNS lookup result or explicit domain header, use that
-    if (req.headers['x-forwarded-host']) {
-      senderDomain = req.headers['x-forwarded-host']
-    } else if (req.headers.host) {
-      senderDomain = req.headers.host
+  try {
+    const WebhookVerification = (await import('../imports/api/webhookverification/webhookverification.js')).default
+    const { getGlobalSettingAsync } = await import('../imports/utils/server_method_helpers.js')
+    if (!await getGlobalSettingAsync('enableUserActionVerification')) {
+      sendResponse(res, 404, 'User action verification is not enabled.')
+      return
     }
-    senderDomain = normalizeDomain(senderDomain)
+
+    const activeInterface = await WebhookVerification.findOneAsync({ active: true })
+    if (!activeInterface) {
+      sendResponse(res, 404, 'No active webhook verification interface found.')
+      return
+    }
+
+    const auth = webhookAuthConfiguration()
+    if (!auth) {
+      sendResponse(res, 503, 'Webhook authentication is not configured.')
+      return
+    }
+    if (auth.mode === 'bearer' && !verifyWebhookBearer(req.headers.authorization, auth.secret)) {
+      sendResponse(res, 401, 'Missing or invalid webhook credentials.')
+      return
+    }
+
+    let body
     try {
-      // Import required modules
-      const WebhookVerification = (await import('../imports/api/webhookverification/webhookverification.js')).default
-      const { processWebhookVerification } = await import('../imports/api/webhookverification/server/methods.js')
-      const { getGlobalSettingAsync } = await import('../imports/utils/server_method_helpers.js')
-
-      // Check if user action verification is enabled
-      const verificationEnabled = await getGlobalSettingAsync('enableUserActionVerification')
-      if (!verificationEnabled) {
-        sendResponse(res, 404, 'User action verification is not enabled.')
-        return
-      }
-
-      // Find active webhook verification interface
-      const activeInterface = await WebhookVerification.findOneAsync({ active: true })
-      if (!activeInterface) {
-        sendResponse(res, 404, 'No active webhook verification interface found.')
-        return
-      }
-
-      // Check if sender domain/IP is allowed (support both domains and IP addresses)
-      const allowedDomains = activeInterface.allowedDomains.split(',').map((d) => d.trim())
-      const isAllowed = allowedDomains.some((allowed) => {
-        // Exact match for domains or IPs
-        if (senderDomain === allowed) return true
-        // Support localhost variations for development
-        if (allowed === 'localhost' && (senderDomain.includes('localhost') || senderDomain.includes('127.0.0.1'))) return true
-        // Support wildcard matching for subdomains (*.example.com matches both subdomain.example.com and example.com)
-        if (allowed.startsWith('*.')) {
-          const domain = allowed.substring(2) // Remove *.
-          return senderDomain === domain || senderDomain.endsWith(`.${domain}`)
-        }
-        return false
-      })
-
-      if (!isAllowed) {
-        sendResponse(res, 403, `Sender ${senderDomain} not whitelisted for webhook verification.`)
-        return
-      }
-
-      // Process webhook using custom code
-      const result = await Meteor.callAsync('webhookverification.process', {
-        _id: activeInterface._id,
-        webhookData: json,
-        senderDomain,
-      })
-
-      if (!result || !result.action || !result.userId) {
-        sendResponse(res, 200, 'Webhook received but no action required.')
-        return
-      }
-
-      // Find user
-      const user = await Meteor.users.findOneAsync({
-        _id: result.userId,
-        'actionVerification.required': true,
-      })
-
-      if (!user) {
-        sendResponse(res, 404, 'User not found or verification not required.')
-        return
-      }
-
-      if (result.action === 'complete') {
-        // Mark verification as completed
-        await Meteor.users.updateAsync({ _id: result.userId }, {
-          $set: {
-            'actionVerification.completed': true,
-            'actionVerification.completedAt': new Date(),
-          },
-        })
-        sendResponse(res, 200, 'User action verification completed successfully.')
-      } else if (result.action === 'revoke') {
-        // Get verification period from the webhook interface and calculate new deadline
-        const verificationPeriod = activeInterface.verificationPeriod || 30
-        const newDeadline = new Date()
-        newDeadline.setDate(newDeadline.getDate() + verificationPeriod)
-
-        // Revoke verification
-        await Meteor.users.updateAsync({ _id: result.userId }, {
-          $set: {
-            'actionVerification.completed': false,
-            'actionVerification.deadline': newDeadline,
-          },
-          $unset: {
-            'actionVerification.completedAt': '',
-          },
-        })
-        sendResponse(res, 200, 'User action verification revoked successfully.')
-      } else {
-        sendResponse(res, 400, 'Invalid action specified. Must be "complete" or "revoke".')
-      }
+      // Explicitly disable character decoding before signature verification.
+      body = await getBuffer(req, { encoding: null, limit: '1mb' })
     } catch (error) {
-      console.error('Webhook processing error:', error)
-      sendResponse(res, 500, `Error processing webhook: ${error.message}`)
+      sendResponse(res, 400, 'Invalid webhook request body.')
+      return
     }
-  } else {
-    sendResponse(res, 400, 'Missing webhook payload.')
+    if (auth.mode === 'stripe' && !verifyWebhookStripe(req.headers['stripe-signature'], body, auth.secret)) {
+      sendResponse(res, 401, 'Missing or invalid webhook credentials.')
+      return
+    }
+
+    let json
+    try {
+      json = JSON.parse(body.toString('utf8'))
+    } catch (error) {
+      sendResponse(res, 400, 'Invalid JSON received.')
+      return
+    }
+    if (!json || typeof json !== 'object' || Array.isArray(json)) {
+      sendResponse(res, 400, 'Missing webhook payload.')
+      return
+    }
+
+    // Preserve legacy context for existing processing scripts, but no host or
+    // forwarded header authenticates a sender. Do not expose credentials to scripts.
+    const senderDomain = normalizeDomain(req.headers['x-forwarded-host'] || req.headers.host
+      || req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.socket?.remoteAddress || 'unknown')
+    const result = await Meteor.callAsync('webhookverification.process', {
+      _id: activeInterface._id,
+      webhookData: json,
+      senderDomain,
+    })
+
+    if (!result || !result.action || !result.userId) {
+      sendResponse(res, 200, 'Webhook received but no action required.')
+      return
+    }
+    if (typeof result.userId !== 'string') {
+      sendResponse(res, 400, 'Invalid user identifier.')
+      return
+    }
+
+    // A configured interface may update its own users or legacy unassociated
+    // users; never modify a user linked to a different verification interface.
+    const userSelector = {
+      _id: result.userId,
+      'actionVerification.required': true,
+      $or: [
+        { 'actionVerification.webhookInterfaceId': activeInterface._id },
+        { 'actionVerification.webhookInterfaceId': { $exists: false } },
+        { 'actionVerification.webhookInterfaceId': null },
+        { 'actionVerification.webhookInterfaceId': '' },
+      ],
+    }
+    const user = await Meteor.users.findOneAsync(userSelector)
+    if (!user) {
+      sendResponse(res, 404, 'User not found or verification not required.')
+      return
+    }
+
+    let updated
+    if (result.action === 'complete') {
+      updated = await Meteor.users.updateAsync(userSelector, {
+        $set: {
+          'actionVerification.completed': true,
+          'actionVerification.completedAt': new Date(),
+        },
+      })
+    } else if (result.action === 'revoke') {
+      const verificationPeriod = activeInterface.verificationPeriod || 30
+      const newDeadline = new Date()
+      newDeadline.setDate(newDeadline.getDate() + verificationPeriod)
+      updated = await Meteor.users.updateAsync(userSelector, {
+        $set: {
+          'actionVerification.completed': false,
+          'actionVerification.deadline': newDeadline,
+        },
+        $unset: {
+          'actionVerification.completedAt': '',
+        },
+      })
+    } else {
+      sendResponse(res, 400, 'Invalid action specified. Must be "complete" or "revoke".')
+      return
+    }
+    if (!updated) {
+      sendResponse(res, 404, 'User not found or verification not required.')
+      return
+    }
+    sendResponse(res, 200, result.action === 'complete'
+      ? 'User action verification completed successfully.' : 'User action verification revoked successfully.')
+  } catch (error) {
+    // Do not echo processing diagnostics, headers, body or credentials to clients.
+    console.error('Webhook processing failed.')
+    sendResponse(res, 500, 'Error processing webhook.')
   }
 })
