@@ -35,7 +35,7 @@ function sendResponse(res, statusCode, message, payload) {
 async function checkAuthorization(req, res) {
   const authHeader = req.headers.authorization
   if (authHeader) {
-    const meteorUser = await Meteor.users.findOneAsync({ 'profile.APItoken': authHeader.split(' ')[1] })
+    const meteorUser = await Meteor.users.findOneAsync({ 'profile.APItoken': authHeader.split(' ')[1], inactive: { $ne: true } })
     if (authHeader && authHeader.split(' ')[1] && meteorUser) {
       return meteorUser
     }

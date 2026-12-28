@@ -83,7 +83,7 @@ Template.dashboardModal.helpers({
 
   passwordWarningOn() {
     const tpl = Template.instance()
-    if (tpl.data?.editDashboard?.password) {
+    if (tpl.data?.editDashboard?.hasPassword) {
       return false
     }
     return !tpl.passwordInserted.get()
@@ -91,7 +91,7 @@ Template.dashboardModal.helpers({
 
   editPassword() {
     const editDashboard = Template.instance().data?.editDashboard
-    return editDashboard?.password ? '******' : ''
+    return editDashboard?.hasPassword ? '******' : ''
   },
 
   editSlug() {
@@ -163,7 +163,8 @@ Template.dashboardModal.events({
     const startDate = timePeriod === 'custom' ? document.getElementById('customStartDate')?.value : undefined
     const endDate = timePeriod === 'custom' ? document.getElementById('customEndDate')?.value : undefined
     const slug = document.getElementById('dashboard-slug')?.value?.trim()
-    const password = document.getElementById('dashboard-password')?.value?.trim() || undefined
+    const passwordInput = document.getElementById('dashboard-password')?.value?.trim()
+    const password = passwordInput && passwordInput !== '******' ? passwordInput : undefined
 
     Meteor.call('updateDashboard', {
       dashboardId,

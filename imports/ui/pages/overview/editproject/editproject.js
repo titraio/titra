@@ -112,12 +112,9 @@ Template.editproject.onRendered(() => {
       FlowRouter.go('404')
     }
     if (project) {
-      const userIds = project.team ? project.team : []
-      if (project.admins) {
-        userIds.concat(project.admins)
-      }
-      userIds.push(project.userId)
-      templateInstance.subscribe('projectTeam', { userIds })
+      const userIds = [...new Set([project.userId, ...(project.team || []), ...(project.admins || [])])]
+        .filter(id => typeof id === 'string')
+      templateInstance.subscribe('projectTeam', { projectId: project._id, userIds })
     }
   })
 })
