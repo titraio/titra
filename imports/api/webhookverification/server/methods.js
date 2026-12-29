@@ -213,6 +213,8 @@ const processWebhookVerification = new ValidatedMethod({
     
     try {
       const result = await vm.run(webhookInterface.processData)
+      // A null return explicitly ignores the event, as documented in the admin UI.
+      if (result === null) return null
       if (!result || typeof result !== 'object') {
         throw new Meteor.Error('Webhook processing must return an object')
       }

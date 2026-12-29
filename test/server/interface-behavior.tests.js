@@ -159,7 +159,11 @@ describe('Integration configuration and local processing (server)', function () 
     assert.equal(result.userId, member.userId)
 
     await WebhookVerification.updateAsync(_id, { $set: { processData: 'return null' } })
-    await assert.rejects(() => processWebhookVerification._execute({}, args), /must return an object/)
+    assert.equal(await processWebhookVerification._execute({}, args), null)
+    for (const processData of ['return 42', 'return undefined']) {
+      await WebhookVerification.updateAsync(_id, { $set: { processData } })
+      await assert.rejects(() => processWebhookVerification._execute({}, args), /must return an object/)
+    }
     await WebhookVerification.updateAsync(_id, { $set: { active: false } })
     await assert.rejects(() => processWebhookVerification._execute({}, args), /not found or inactive/)
   })

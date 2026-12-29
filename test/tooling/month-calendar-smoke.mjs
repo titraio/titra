@@ -165,9 +165,13 @@ try{
  const prev=page.locator('#cal .fc-prev-button, #cal button[aria-label*="Previous"], #cal button[title*="Previous"]').first()
  const nextControl=page.locator('#cal .fc-next-button, #cal button[aria-label*="Next"], #cal button[title*="Next"]').first()
  if(await prev.count()&&await nextControl.count()){
+   const monthHeader=await page.locator('#cal').innerText()
    await nextControl.click()
-   await page.locator('#cal').getByText(task,{exact:true}).first().waitFor({state:'hidden'})
+   // The next month can display the previous month's final days; use the mid-month booking.
+   await page.locator('#cal').getByText(newTask,{exact:true}).first().waitFor({state:'hidden'})
+   assert.notEqual((await page.locator('#cal').innerText()).split('\n')[0],monthHeader.split('\n')[0])
    await prev.click()
+   await page.locator('#cal').getByText(newTask,{exact:true}).first().waitFor()
    await revealBooking(today,task); await closePopover(today)
  }
  phase='month route switch repeats'
