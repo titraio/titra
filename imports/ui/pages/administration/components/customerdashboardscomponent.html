@@ -95,6 +95,7 @@
                         <td>{{projectCustomer dashboard.projectId}}</td>
                         <td>{{dashboardTimeperiod dashboard._id}}</td>
                         <td>
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-reauthorize-dashboard" data-dashboard-id="{{dashboard._id}}">{{t "dashboard.reviewShare"}}</button>
                             <a href="#" aria-label="Remove Dashboard" class="js-remove-dashboard" data-dashboard-id="{{dashboard._id}}"><i class="fas fa-trash"></i></a>
                             <a href="#" aria-label="Edit Dashboard" class="js-edit-dashboard" data-dashboard-id="{{dashboard._id}}"><i class="fas fa-edit"></i></a>
                         </td>

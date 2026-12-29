@@ -2,6 +2,7 @@ import { Match } from 'meteor/check'
 import Timecards from '../../timecards/timecards.js'
 import Projects from '../../projects/projects.js'
 import { Dashboards } from '../../dashboards/dashboards'
+import { findReadableTaskProject, readableProjectSelector } from '../../tasks/server/projectAccess.js'
 import { checkAuthentication, checkAdminAuthentication } from '../../../utils/server_method_helpers.js'
 
 const projectUserFields = {
@@ -23,7 +24,7 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
   let uniqueUsers
   if (projectId === 'all') {
     let projectList = await Projects.find(
-      { $or: [{ userId: this.userId }, { public: true }, { team: this.userId }] },
+      readableProjectSelector(this.userId),
       { _id: 1 },
     ).fetchAsync()
     projectList = projectList.map((value) => value._id)
@@ -53,6 +54,7 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
       // don't care about changed
     })
   } else {
+    if (!await findReadableTaskProject(projectId, this.userId)) return this.ready()
     Timecards.find({ projectId }).forEach((timecard) => {
       userIds.push(timecard.userId)
     })
@@ -89,14 +91,17 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
  * @param {Array} userIds - The list of user IDs.
  * @returns {Array} - The list of users that are part of the project team.
  */
-Meteor.publish('projectTeam', async function projectTeam({ userIds }) {
-  check(userIds, Array)
+Meteor.publish('projectTeam', async function projectTeam({ projectId, userIds }) {
+  check(projectId, String)
+  check(userIds, [String])
   await checkAuthentication(this)
+  const project = await Projects.findOneAsync({ _id: projectId, ...readableProjectSelector(this.userId) },
+    { fields: { userId: 1, team: 1, admins: 1 } })
+  if (!project) return this.ready()
+  const members = new Set([project.userId, ...(project.team || []), ...(project.admins || [])])
   return Meteor.users.find(
-    { _id: { $in: userIds }, inactive: { $ne: true } },
-    {
-      fields: { 'profile.name': 1 },
-    },
+    { _id: { $in: userIds.filter(id => members.has(id)) }, inactive: { $ne: true } },
+    { fields: { 'profile.name': 1 } },
   )
 })
 /** 
@@ -108,6 +113,7 @@ Meteor.publish('dashboardUser', async function dashboardUser({ _id }) {
   check(_id, String)
   await checkAuthentication(this)
   const dashboard = await Dashboards.findOneAsync({ _id })
+  if (!dashboard || !await findReadableTaskProject(dashboard.projectId, this.userId)) return this.ready()
   return Meteor.users.find({ _id: dashboard.resourceId }, { fields: { 'profile.name': 1 } })
 })
 /**
@@ -165,18 +171,14 @@ Meteor.publish('projectResources', async function projectResources({ projectId }
     resolvedProjectId = 'all'
   }
 
-  if (resolvedProjectId === 'all') {
-    const projectList = await Projects.find(
-      { $or: [{ userId: this.userId }, { public: true }, { team: this.userId }] },
-      { _id: 1 },
-    ).fetchAsync()
-    const projectIds = projectList.map((proj) => proj._id)
-    selector = { projectId: { $in: projectIds } }
-  } else if (resolvedProjectId instanceof Array) {
-    selector = { projectId: { $in: resolvedProjectId } }
-  } else {
-    selector = { projectId: resolvedProjectId }
+  const requested = resolvedProjectId === 'all' ? {} : {
+    _id: { $in: Array.isArray(resolvedProjectId) ? resolvedProjectId : [resolvedProjectId] },
   }
+  if (resolvedProjectId instanceof Array) check(resolvedProjectId, [String])
+  const projectList = await Projects.find({
+    ...requested, ...readableProjectSelector(this.userId),
+  }, { fields: { _id: 1 } }).fetchAsync()
+  selector = { projectId: { $in: projectList.map(proj => proj._id) } }
 
   let initializing = true
   const publishedUserIds = new Set()

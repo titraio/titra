@@ -5,7 +5,6 @@ import {
   adminAuthenticationMixin, authenticationMixin, transactionLogMixin, getGlobalSettingAsync,
 } from '../../../utils/server_method_helpers'
 import WebhookVerification from '../webhookverification.js'
-import { normalizeDomain } from '../../../utils/domainHelpers.js'
 
 /**
  * Method for inserting a new webhook verification interface.
@@ -14,7 +13,7 @@ import { normalizeDomain } from '../../../utils/domainHelpers.js'
  * @param {Object} options - The options for inserting a new webhook verification interface.
  * @param {string} options.name - The name of the webhook verification interface.
  * @param {string} options.description - The description of the webhook verification interface.
- * @param {string} options.allowedDomains - Comma-separated list of allowed domains.
+ * @param {string} options.allowedDomains - Legacy sender labels (not an authentication mechanism).
  * @param {string} [options.processData] - The process data code for parsing webhooks.
  * @param {boolean} options.active - The active status of the webhook verification interface.
  * @returns {string} - The success notification message.
@@ -61,7 +60,7 @@ const webhookverificationinsert = new ValidatedMethod({
  * @param {string} options._id - The ID of the webhook verification interface.
  * @param {string} options.name - The name of the webhook verification interface.
  * @param {string} options.description - The description of the webhook verification interface.
- * @param {string} options.allowedDomains - Comma-separated list of allowed domains.
+ * @param {string} options.allowedDomains - Legacy sender labels (not an authentication mechanism).
  * @param {string} options.processData - The process data code for parsing webhooks.
  * @param {boolean} options.active - The active status of the webhook verification interface.
  * @returns {string} - The success notification message.
@@ -165,7 +164,7 @@ const getWebhookVerification = new ValidatedMethod({
  * @param {Object} options - The options for processing webhook data.
  * @param {string} options._id - The ID of the webhook verification interface.
  * @param {Object} options.webhookData - The webhook payload data.
- * @param {string} options.senderDomain - The domain of the webhook sender.
+ * @param {string} options.senderDomain - Legacy request host metadata, not an authenticated sender identity.
  * @throws {Meteor.Error} If there is an error processing the webhook.
  * @returns {Object} The processed webhook result.
  */
@@ -183,29 +182,14 @@ const processWebhookVerification = new ValidatedMethod({
       throw new Meteor.Error('not-authorized', 'Webhook verification processing is restricted to server-side calls.')
     }
 
-    const normalizedSenderDomain = normalizeDomain(senderDomain)
     const webhookInterface = await WebhookVerification.findOneAsync({ _id, active: true })
     
     if (!webhookInterface) {
       throw new Meteor.Error('Webhook verification interface not found or inactive')
     }
 
-    // Check if sender domain is allowed after normalizing both values.
-    const allowedDomains = (webhookInterface.allowedDomains || '').split(',').map(d => normalizeDomain(d)).filter(Boolean)
-    const isAllowed = allowedDomains.some((allowed) => {
-      if (normalizedSenderDomain === allowed) return true
-      if (allowed === 'localhost' && (normalizedSenderDomain?.includes('localhost') || normalizedSenderDomain?.includes('127.0.0.1'))) return true
-      if (allowed?.startsWith('*.')) {
-        const domain = allowed.substring(2)
-        return normalizedSenderDomain === domain || normalizedSenderDomain?.endsWith(`.${domain}`)
-      }
-      return false
-    })
-
-    if (!isAllowed) {
-      throw new Meteor.Error('Domain not whitelisted for webhook verification')
-    }
-
+    // The HTTP entry point must authenticate the request before invoking this
+    // server-only processor. Domain metadata is context for legacy scripts only.
     const vm = new NodeVM({
       wrapper: 'none',
       timeout: 1000,

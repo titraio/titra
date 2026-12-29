@@ -1,38 +1,17 @@
-# titra Open Source Security Policies and Procedures
+# Security policy
 
-This document outlines security procedures and general policies for the
-titra Open Source project as found on https://github.com/kromitgmbh/titra.
+## Reporting a vulnerability
 
-  * [Reporting a Vulnerability](#reporting-a-vulnerability)
-  * [Disclosure Policy](#disclosure-policy)
+Please report suspected security vulnerabilities privately using [GitHub's private vulnerability reporting](https://github.com/titraio/titra/security/advisories/new) or the **Report a vulnerability** button on the [Security page](https://github.com/titraio/titra/security).
 
-## Reporting a Vulnerability 
+Please do not include sensitive vulnerability details, credentials, or personal data in public issues or discussions. Include the affected titra version, relevant configuration, a description of the issue and its impact, and any information that would help the maintainers investigate it safely.
 
-The titra OSS team and community take all security vulnerabilities
-seriously. Thank you for improving the security of our open source 
-software. We appreciate your efforts and responsible disclosure and will
-make every effort to acknowledge your contributions.
+We review security reports and aim to acknowledge them as soon as possible. We coordinate fixes and disclosure with reporters. Security vulnerabilities in third-party modules should also be reported to their respective maintainers.
 
-Report security vulnerabilities by emailing the Atomist security team at:
-    
-    security@titra.io
+## Supported versions and updates
 
-The lead maintainer will acknowledge your email within 24 hours, and will
-send a more detailed response within 48 hours indicating the next steps in 
-handling your report. After the initial reply to your report, the security
-team will endeavor to keep you informed of the progress towards a fix and
-full announcement, and may ask for additional information or guidance.
+Use the [latest stable release](https://github.com/titraio/titra/releases/latest) and keep your installation up to date. Published security fixes and upgrade guidance are available in the [Security advisories](https://github.com/titraio/titra/security/advisories) and release notes.
 
-Report security vulnerabilities in third-party modules to the person or 
-team maintaining the module.
+## Disclosure
 
-## Disclosure Policy
-
-When the security team receives a security bug report, they will assign it
-to a primary handler. This person will coordinate the fix and release
-process, involving the following steps:
-
-  * Confirm the problem and determine the affected versions.
-  * Audit code to find any potential similar problems.
-  * Prepare fixes for all releases still under maintenance. These fixes
-    will be released as fast as possible to docker hub.
+We confirm the issue and affected versions, review related code where appropriate, prepare and validate a fix, and coordinate publication after remediation is available. We appreciate responsible disclosure and credit reporters when appropriate.

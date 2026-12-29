@@ -26,15 +26,10 @@ Template.customerdashboardscomponent.onCreated(function () {
   tpl.selectedProjects = new ReactiveVar([])
 
   tpl.autorun(() => {
-    tpl.subscribe('myDashboards')
-    tpl.subscribe('myprojects') // make sure this publication exists
+    tpl.subscribe('allDashboardsDetails')
+    tpl.subscribe('allDashboardProjects')
   })
 
-  tpl.autorun(() => {
-    Dashboards.find().forEach((d) => {
-      tpl.subscribe('singleProject', d.projectId)
-    })
-  })
 })
 
 Template.customerdashboardscomponent.helpers({
@@ -116,7 +111,7 @@ Template.customerdashboardscomponent.helpers({
   EditPassword() {
     const dashboard = Template.instance().editingDashboard.get()
     if (dashboard) {
-      return dashboard.password ? '******' : ''
+      return dashboard.hasPassword ? '******' : ''
     }
     return ''
   },
@@ -213,6 +208,30 @@ Template.customerdashboardscomponent.events({
     template.editingDashboardPasswordChanged.set(true)
   },
 
+  'click .js-reauthorize-dashboard': async (event, tpl) => {
+    event.preventDefault()
+    const dashboardId = tpl.$(event.currentTarget).data('dashboard-id')
+    try {
+      const scope = await Meteor.callAsync('reviewDashboard', { dashboardId })
+      const period = periodToString(scope.timePeriod)
+      const resource = scope.resource === 'all' ? t('period.all') : scope.resource
+      const range = scope.timePeriod === 'custom' ? ` (${scope.startDate} – ${scope.endDate})` : ''
+      const details = [
+        t('dashboard.confirmReview'),
+        `${t('globals.project')}: ${scope.project} (${scope.projectId})`,
+        `${t('globals.customer')}: ${scope.customer || '–'}`,
+        `${t('dashboard.reviewResource')}: ${resource}`,
+        `${t('period.time_period')}: ${period}${range}`,
+        `${t('dashboard.url')}: ${FlowRouter.url('dashboard', { _id: scope.slug || dashboardId })}`,
+        t(scope.hasPassword ? 'dashboard.password_set' : 'dashboard.no_password'),
+      ].join('\n')
+      if (!window.confirm(details)) return
+      await Meteor.callAsync('reauthorizeDashboard', { dashboardId, review: scope.review })
+      showToast(t('dashboard.reviewSuccess'))
+    } catch (error) {
+      showErrorToast(`${t('dashboard.reviewFailed')}: ${error.reason || t('notifications.unknown_error')}`)
+    }
+  },
   'click .js-remove-dashboard': (event, templateInstance) => {
     event.preventDefault()
     const dashboardId = templateInstance.$(event.currentTarget).data('dashboard-id')

@@ -11,6 +11,7 @@ import { addNotification } from '../../notifications/notifications.js'
 import { emojify } from '../../../utils/frontend_helpers'
 import { periodToDates } from '../../../utils/periodHelpers.js'
 import { buildSafePayload } from '../../../utils/sanitizer.js'
+import { readableProjectSelector } from '../../tasks/server/projectAccess.js'
 import { authenticationMixin, transactionLogMixin, calculateSimilarity } from '../../../utils/server_method_helpers'
 
 const projectAllowedFields = new Set([
@@ -136,7 +137,7 @@ const getProjectUsers = new ValidatedMethod({
   async run({ projectId }) {
     const data = []
     const project = await Projects.findOneAsync(
-      { _id: projectId },
+      { _id: projectId, ...readableProjectSelector(this.userId) },
       {
         fields: {
           public: 1,

@@ -7,18 +7,25 @@ import { Dashboards } from '../dashboards.js'
 import Timecards from '../../timecards/timecards'
 import Projects from '../../projects/projects.js'
 import { periodToDates } from '../../../utils/periodHelpers.js'
-import {checkAuthentication, checkAdminAuthentication } from '../../../utils/server_method_helpers.js'
+import { checkAuthentication } from '../../../utils/server_method_helpers.js'
 import bcrypt from 'bcrypt';
+import { isAuthorizedShare, assertDashboardAdministrator, authorizedShareContext, observeShareAuthorization, shareTimecardSelector, sharedTimecardFields, dashboardDisplayFields } from './sharePolicy.js'
 
-const saltRounds = 10;
 
 /**
  * Publishes all dashboards (dashboard details only)
  * No timecards included.
  */
 Meteor.publish('allDashboardsDetails', async function allDashboardsDetails() {
-  await checkAdminAuthentication(this)
-  return Dashboards.find({})
+  await assertDashboardAdministrator(this.userId)
+  return Dashboards.find({}, { fields: dashboardDisplayFields })
+})
+
+// Administration can review any existing share, without publishing private
+// project settings to the dashboard administration tab.
+Meteor.publish('allDashboardProjects', async function () {
+  await assertDashboardAdministrator(this.userId)
+  return Projects.find({}, { fields: { name: 1, customer: 1 } })
 })
 
 /**
@@ -39,6 +46,7 @@ Meteor.publish('myDashboards', async function myDashboards() {
         { userId: this.userId },
         { public: true },
         { team: this.userId },
+        { admins: this.userId },
       ],
     },
     { fields: { _id: 1 } }
@@ -51,6 +59,7 @@ Meteor.publish('myDashboards', async function myDashboards() {
   // Return dashboards linked to those projects
   return Dashboards.find(
     { projectId: { $in: projectIds } },
+    { fields: dashboardDisplayFields },
   );
 });
 
@@ -67,20 +76,17 @@ Meteor.publish('dashboardTimecardsById', async function dashboardTimecardsById(_
   // Import dayjs extensions
   dayjs.extend(utc);
   dayjs.extend(customParseFormat);
-  let access_granted;
   let startDate, endDate;
 
   const dashboard = await Dashboards.findOneAsync({ _id });
-  if (!dashboard) return this.ready();
-  if (!dashboard.password){
-    access_granted = true;
-  } else {
-    access_granted = bcrypt.compareSync(password, dashboard.password);
-  }
-
-  if (!access_granted){
+  const context = await authorizedShareContext(dashboard);
+  if (!context) return this.ready();
+  if (dashboard.password && (!password || !await bcrypt.compare(password, dashboard.password))) {
     throw new Meteor.Error('Wrong password', 'inserted password is not correct');
   } else {
+    if (!await observeShareAuthorization(this, dashboard, context)) return;
+    const selector = shareTimecardSelector(dashboard, context.project);
+    if (!selector) return this.ready();
     const now = dayjs(); // Current date/time
 
     // Map the dashboard period to actual dates
@@ -94,10 +100,7 @@ Meteor.publish('dashboardTimecardsById', async function dashboardTimecardsById(_
 
       case 'all':
         // No date filter for 'all' - return all timecards
-        const selector = dashboard.projectId !== 'all'
-        ? { projectId: dashboard.projectId }
-          : {};
-        return Timecards.find(selector, { sort: { date: 1 } });
+        return Timecards.find(selector, { fields: sharedTimecardFields, sort: { date: 1 } });
 
       default:
         const dates = await periodToDates(dashboard.timePeriod);
@@ -105,18 +108,8 @@ Meteor.publish('dashboardTimecardsById', async function dashboardTimecardsById(_
         endDate = dates.endDate
     }
 
-    // Build the selector
-    const selector = {
-      date: { $gte: startDate, $lte: endDate }
-    };
-
-    // Add project filter if not 'all'
-    if (dashboard.projectId && dashboard.projectId !== 'all') {
-      selector.projectId = dashboard.projectId;
-    }
-
-
-    return Timecards.find(selector, { sort: { date: 1 } });
+    selector.date = { $gte: startDate, $lte: endDate };
+    return Timecards.find(selector, { fields: sharedTimecardFields, sort: { date: 1 } });
   }
 
 });
@@ -133,7 +126,7 @@ Meteor.publish('dashboardPublicMeta', async function(_id) {
     $or: [{ _id }, { slug: _id }]
   });
 
-  if (dashboard) {
+  if (await isAuthorizedShare(dashboard)) {
     this.added('dashboards', dashboard._id, {
       slug: dashboard.slug,
       hasPassword: !!dashboard.password,
@@ -154,14 +147,24 @@ Meteor.publish('dashboardDetailsById', async function(_id,password) {
   check(_id, String);
   check(password, Match.Optional(String));
   const dashboard = await Dashboards.findOneAsync({ _id });
-  if (!dashboard.password) {
-    return Dashboards.find({_id });
-  } else {
-    const ok = bcrypt.compareSync(password, dashboard.password);
-    if (ok){
-      return Dashboards.find({_id });
-    } else {
-      throw new Meteor.Error('Wrong password', 'inserted password is not correct');
-    }
+  const context = await authorizedShareContext(dashboard);
+  if (!context) return this.ready();
+  if (dashboard.password && (!password || !await bcrypt.compare(password, dashboard.password))) {
+    throw new Meteor.Error('Wrong password', 'inserted password is not correct');
   }
+  if (!await observeShareAuthorization(this, dashboard, context)) return;
+  return Dashboards.find({ _id }, { fields: dashboardDisplayFields });
 });
+
+Meteor.publish('dashboardProjectName', async function(_id, password) {
+  check(_id, String)
+  check(password, Match.Optional(String))
+  const dashboard = await Dashboards.findOneAsync({ _id })
+  const context = await authorizedShareContext(dashboard)
+  if (!context) return this.ready()
+  if (dashboard.password && (!password || !await bcrypt.compare(password, dashboard.password))) {
+    throw new Meteor.Error('Wrong password', 'inserted password is not correct')
+  }
+  if (!await observeShareAuthorization(this, dashboard, context)) return
+  return Projects.find({ _id: dashboard.projectId }, { fields: { name: 1 } })
+})

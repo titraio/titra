@@ -14,7 +14,7 @@ Template.projectAccessRights.onCreated(function projectAccessRightsCreated() {
       this.handle = this.subscribe('singleProject', this.data?.projectId)
       if (this.handle.ready()) {
         const userIds = this.project.get().team ? this.project.get().team : []
-        this.subscribe('projectTeam', { userIds })
+        this.subscribe('projectTeam', { projectId: this.data.projectId, userIds })
       }
     }
   })
