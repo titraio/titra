@@ -6,6 +6,7 @@ import { NodeVM } from '../../../utils/vm_sandbox.js'
 import Timecards from '../timecards.js'
 import Tasks from '../../tasks/tasks.js'
 import Projects from '../../projects/projects.js'
+import { findReadableTaskProject } from '../../tasks/server/projectAccess.js'
 import { t } from '../../../utils/i18n.js'
 import { emojify } from '../../../utils/frontend_helpers'
 import { sanitizeObject } from '../../../utils/sanitizer.js'
@@ -175,20 +176,40 @@ async function upsertTimecard(projectId, task, date, hours, userId) {
   }
   return 'notifications.success'
 }
+// All entry points that record time for the caller use the same project access scope.
+async function requireOwnTimeProject(projectId, userId) {
+  if (!await findReadableTaskProject(projectId, userId)) {
+    throw new Meteor.Error('notifications.user_not_found_in_project')
+  }
+}
+
+// A readable project does not grant permission to mutate a colleague's entries.
+function timecardMutationScope(callerId, administeredProjectIds) {
+  return { $or: [{ userId: callerId }, { projectId: { $in: administeredProjectIds } }] }
+}
+
+async function timecardMutationScopeForUser(callerId) {
+  const projects = await Projects.find(
+    { $or: [{ userId: callerId }, { admins: callerId }] },
+    { fields: { _id: 1 } },
+  ).fetchAsync()
+  return timecardMutationScope(callerId, projects.map(({ _id }) => _id))
+}
+
 async function checkProjectAdministratorAndUser(projectId, administratorId, userId) {
   const targetProject = await Projects.findOneAsync({ _id: projectId })
   if (!targetProject
       || !(targetProject.userId === administratorId
-      || targetProject.admins.indexOf(administratorId) >= 0)) {
+      || targetProject.admins?.includes(administratorId) === true)) {
     throw new Meteor.Error('notifications.only_administrator_can_register_time')
   }
-  const user = await Meteor.users.findOneAsync({ 'profile.name': userId })
+  const user = await Meteor.users.findOneAsync({ 'profile.name': userId, inactive: { $ne: true } })
   if (!user) {
     throw new Meteor.Error('notifications.user_not_found')
   }
   if (targetProject.public !== true
       && targetProject.userId !== user._id
-      && targetProject.team.indexOf(user._id) === -1) {
+      && !targetProject.team?.includes(user._id)) {
     throw new Meteor.Error('notifications.user_not_found_in_project')
   }
   return user._id
@@ -224,6 +245,8 @@ const insertTimeCardMethod = new ValidatedMethod({
     let { userId } = this
     if (user !== userId) {
       userId = await checkProjectAdministratorAndUser(projectId, userId, user)
+    } else {
+      await requireOwnTimeProject(projectId, userId)
     }
     const check = await checkTimeEntryRule({
       userId, projectId, task, state: 'new', date, hours,
@@ -260,6 +283,8 @@ const upsertWeek = new ValidatedMethod({
   mixins: [authenticationMixin, transactionLogMixin],
   async run(weekArray) {
     // Reject invalid batches before the first write.
+    const projectIds = new Set(weekArray.map(({ projectId }) => projectId))
+    for (const projectId of projectIds) await requireOwnTimeProject(projectId, this.userId)
     for (const element of weekArray) {
       await checkTimeEntryRule({
         userId: this.userId,
@@ -316,6 +341,8 @@ const updateTimeCard = new ValidatedMethod({
     let userId = callerId
     if (user !== callerId) {
       userId = await checkProjectAdministratorAndUser(projectId, callerId, user)
+    } else {
+      await requireOwnTimeProject(projectId, callerId)
     }
     const timecard = await Timecards.findOneAsync({ _id, userId })
     if (!timecard) {
@@ -370,7 +397,8 @@ const deleteTimeCard = new ValidatedMethod({
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({ timecardId }) {
-    const timecard = await Timecards.findOneAsync({ _id: timecardId })
+    const timecard = await Timecards.findOneAsync({ _id: timecardId, userId: this.userId })
+    if (!timecard) return 0
     await checkTimeEntryRule({
       userId: this.userId,
       projectId: timecard.projectId,
@@ -428,8 +456,10 @@ const sendToSiwapp = new ValidatedMethod({
       page: undefined,
       sort: undefined,
     })
+    const scope = await timecardMutationScopeForUser(this.userId)
+    const eligible = { $and: [selector[0], scope, { state: { $nin: ['billed', 'notBillable'] } }] }
     const projectMap = new Map()
-    for (const timecard of await Timecards.find(selector[0]).fetchAsync()) {
+    for (const timecard of await Timecards.find(eligible).fetchAsync()) {
       timeEntries.push(timecard._id)
       const resource = meteorUser.profile.name
       const projectEntry = projectMap.get(timecard.projectId)
@@ -442,6 +472,7 @@ const sendToSiwapp = new ValidatedMethod({
         projectMap.set(timecard.projectId, new Map().set(resource, timecard.hours))
       }
     }
+    if (timeEntries.length === 0) throw new Meteor.Error('notifications.export_failed')
     const invoiceJSON = {
       data: {
         attributes: {
@@ -480,7 +511,7 @@ const sendToSiwapp = new ValidatedMethod({
         },
       })
       if (response.status === 201) {
-        await Timecards.updateAsync({ _id: { $in: timeEntries } }, { $set: { state: 'billed' } }, { multi: true })
+        await Timecards.updateAsync({ $and: [{ _id: { $in: timeEntries } }, scope, { state: { $nin: ['billed', 'notBillable'] } }] }, { $set: { state: 'billed' } }, { multi: true })
         return 'notifications.siwapp_success'
       }
       return response.statusText
@@ -665,7 +696,7 @@ const setTimeEntriesState = new ValidatedMethod({
   validate(args) {
     check(args, {
       timeEntries: Array,
-      state: String,
+      state: Match.OneOf('new', 'exported', 'billed', 'notBillable'),
     })
     for (const timeEntryId of args.timeEntries) {
       check(timeEntryId, String)
@@ -673,25 +704,12 @@ const setTimeEntriesState = new ValidatedMethod({
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({ timeEntries, state }) {
-    if (state === 'exported') {
-      await Timecards.updateAsync(
-        { _id: { $in: timeEntries } },
-        { $set: { state } },
-        { multi: true },
-      )
-    } else if (state === 'billed') {
-      await Timecards.updateAsync(
-        { _id: { $in: timeEntries } },
-        { $set: { state } },
-        { multi: true },
-      )
-    } else {
-      await Timecards.updateAsync(
-        { _id: { $in: timeEntries } },
-        { $set: { state } },
-        { multi: true },
-      )
-    }
+    const scope = await timecardMutationScopeForUser(this.userId)
+    await Timecards.updateAsync(
+      { $and: [{ _id: { $in: timeEntries } }, scope] },
+      { $set: { state } },
+      { multi: true },
+    )
   },
 })
 /**
@@ -719,6 +737,7 @@ const deleteTimeCardsForWeek = new ValidatedMethod({
     projectId, task, startDate, endDate,
   }) {
     await Timecards.removeAsync({
+      userId: this.userId,
       projectId,
       task,
       date: { $gte: startDate, $lte: endDate },
@@ -1008,6 +1027,28 @@ const getWeekTotal = new ValidatedMethod({
  * @throws {Meteor.Error} If validation fails for any timecard.
  * @returns {Object} An object containing the success message.
  */
+// Bulk rows use account IDs, not the display names accepted by single-entry forms.
+function bulkTimecardAuthorizationError(project, callerId, targetId, targetUser) {
+  const isProjectAdministrator = project?.userId === callerId
+    || (Array.isArray(project?.admins) && project.admins.includes(callerId))
+  if (!callerId || !project || (!isProjectAdministrator && project.public !== true
+    && !(Array.isArray(project.team) && project.team.includes(callerId)))) {
+    return 'notifications.user_not_found_in_project'
+  }
+  if (targetId !== callerId && !isProjectAdministrator) {
+    return 'notifications.only_administrator_can_register_time'
+  }
+  if (!targetUser || targetUser._id !== targetId || targetUser.inactive) {
+    return 'notifications.user_not_found'
+  }
+  if (targetId === callerId) return undefined
+  if (project.public !== true && project.userId !== targetUser._id
+    && !(Array.isArray(project.team) && project.team.includes(targetUser._id))) {
+    return 'notifications.user_not_found_in_project'
+  }
+  return undefined
+}
+
 const bulkInsertTimecards = new ValidatedMethod({
   name: 'bulkInsertTimecards',
   validate(args) {
@@ -1027,10 +1068,30 @@ const bulkInsertTimecards = new ValidatedMethod({
   },
   mixins: [authenticationMixin, transactionLogMixin],
   async run({ timecards }) {
+    // Authorize every row before writing any entry or task suggestion.
+    const projects = new Map()
+    const users = new Map()
+    for (const timecard of timecards) {
+      const userId = timecard.userId || this.userId
+      if (!projects.has(timecard.projectId)) {
+        projects.set(timecard.projectId, await Projects.findOneAsync(
+          { _id: timecard.projectId },
+          { fields: { userId: 1, admins: 1, team: 1, public: 1 } },
+        ))
+      }
+      if (!users.has(userId)) {
+        users.set(userId, await Meteor.users.findOneAsync(
+          { _id: userId }, { fields: { inactive: 1 } },
+        ))
+      }
+      const error = bulkTimecardAuthorizationError(
+        projects.get(timecard.projectId), this.userId, userId, users.get(userId),
+      )
+      if (error) throw new Meteor.Error(error)
+    }
     const insertedTimecards = []
     for (const timecard of timecards) {
       const userId = timecard.userId || this.userId
-      // Use provided userId or fallback to the current user
       const {
         projectId, task, date, hours, customfields,
       } = timecard
@@ -1072,4 +1133,6 @@ export {
   getWeekTotal,
   getTotalForWeekPerDay,
   bulkInsertTimecards,
+  bulkTimecardAuthorizationError,
+  timecardMutationScope,
 }

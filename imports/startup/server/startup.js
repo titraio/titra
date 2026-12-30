@@ -4,6 +4,7 @@ import { DDPRateLimiter } from 'meteor/ddp-rate-limiter'
 import { ServiceConfiguration } from 'meteor/service-configuration'
 import { defaultSettings, Globalsettings } from '../../api/globalsettings/globalsettings.js'
 import { getGlobalSettingAsync } from '../../utils/server_method_helpers.js'
+import { asEnabled } from '../../utils/registrationPolicy.server.js'
 
 Meteor.startup(async () => {
   AccountsAnonymous.init()
@@ -16,9 +17,9 @@ Meteor.startup(async () => {
     // eslint-disable-next-line i18next/no-literal-string
     await Globalsettings.updateAsync({ name: 'disablePublicProjects' }, { $set: { value: Meteor.settings.disablePublic === 'true' } })
   }
-  if (Meteor.settings.enableAnonymousLogins) {
+  if (Object.hasOwn(Meteor.settings, 'enableAnonymousLogins')) {
     // eslint-disable-next-line i18next/no-literal-string
-    await Globalsettings.updateAsync({ name: 'enableAnonymousLogins' }, { $set: { value: Meteor.settings.disablePublic === 'true' } })
+    await Globalsettings.updateAsync({ name: 'enableAnonymousLogins' }, { $set: { value: asEnabled(Meteor.settings.enableAnonymousLogins) } })
   }
   if (await getGlobalSettingAsync('enableOpenIDConnect')) {
     import('../../utils/oidc/oidc_server').then((Oidc) => {

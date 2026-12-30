@@ -31,7 +31,7 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
     if (await Timecards.find({ projectId: { $in: projectList } }).countAsync() <= 0) {
       return this.ready()
     }
-    Timecards.find({ projectId: { $in: projectList } }).forEach((timecard) => {
+    await Timecards.find({ projectId: { $in: projectList } }).forEachAsync((timecard) => {
       userIds.push(timecard.userId)
     })
     handle = await Timecards.find({ projectId: { $in: projectList } }).observeChangesAsync({
@@ -45,9 +45,10 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
       removed: async() => {
         if (!initializing) {
           userIds = []
-          Timecards.find({ projectId: { $in: projectList } }).forEach((timecard) => {
+          await Timecards.find({ projectId: { $in: projectList } }).forEachAsync((timecard) => {
             userIds.push(timecard.userId)
           })
+          uniqueUsers = [...new Set(userIds)]
           this.changed('projectUsers', projectId, { users: await Meteor.users.find({ _id: { $in: uniqueUsers }, inactive: { $ne: true } }, { fields: projectUserFields }).fetchAsync() })
         }
       },
@@ -55,7 +56,7 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
     })
   } else {
     if (!await findReadableTaskProject(projectId, this.userId)) return this.ready()
-    Timecards.find({ projectId }).forEach((timecard) => {
+    await Timecards.find({ projectId }).forEachAsync((timecard) => {
       userIds.push(timecard.userId)
     })
     handle = await Timecards.find({ projectId }).observeChangesAsync({
@@ -69,7 +70,7 @@ Meteor.publish('projectUsers', async function projectUsers({ projectId }) {
       removed: async () => {
         if (!initializing) {
           userIds = []
-          Timecards.find({ projectId }).forEach((timecard) => {
+          await Timecards.find({ projectId }).forEachAsync((timecard) => {
             userIds.push(timecard.userId)
           })
           uniqueUsers = [...new Set(userIds)]

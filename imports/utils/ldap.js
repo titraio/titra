@@ -1,4 +1,5 @@
 import { Accounts } from 'meteor/accounts-base'
+import { runTrustedProvisioning } from './registrationPolicy.server.js'
 import { SHA256 } from 'meteor/sha'
 import util from 'util'
 import { getGlobalSettingAsync } from './server_method_helpers'
@@ -1020,7 +1021,7 @@ async function addLdapUser(ldapUser, username, password) {
   try {
     // This creates the account with password service
     userObject.ldap = true
-    userObject._id = await Accounts.createUserAsync(userObject)
+    userObject._id = await runTrustedProvisioning('ldap', () => Accounts.createUserAsync(userObject))
     debugLog('New user created through LDAP login: ', userObject._id)
     // Add the services.ldap identifiers
     await Meteor.users.updateAsync({ _id: userObject._id }, {

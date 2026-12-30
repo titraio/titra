@@ -1,6 +1,6 @@
 {
   "name": "titra",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "private": true,
   "scripts": {
     "start": "meteor run",
@@ -12,7 +12,6 @@
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@popperjs/core": "^2.11.8",
     "@swc/helpers": "^0.5.24",
-    "adm-zip": "^0.6.1",
     "bcrypt": "^6.0.0",
     "bootstrap": "^5.3.9",
     "cl-editor": "^2.3.0",

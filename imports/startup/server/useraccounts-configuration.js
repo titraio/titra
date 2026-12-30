@@ -4,6 +4,7 @@ import { Random } from 'meteor/random'
 import dockerNames from 'docker-names'
 import { getGlobalSettingAsync } from '../../utils/server_method_helpers'
 import initNewUser from '../../api/projects/setup.js'
+import { mayCreateAccount, registrationOrigin } from '../../utils/registrationPolicy.server.js'
 
 Accounts.setAdditionalFindUserOnExternalLogin(({ serviceName, serviceData }) => {
   if (serviceName === 'oidc') {
@@ -13,7 +14,17 @@ Accounts.setAdditionalFindUserOnExternalLogin(({ serviceName, serviceData }) => 
 })
 Accounts.validateLoginAttempt((attempt) => !attempt.user?.inactive)
 Accounts.onCreateUser(async (options, user) => {
-  if (options.anonymous) {
+  const origin = registrationOrigin(options, user)
+  const settings = {
+    disableUserRegistration: await getGlobalSettingAsync('disableUserRegistration'),
+    enableAnonymousLogins: await getGlobalSettingAsync('enableAnonymousLogins'),
+    enableLDAP: await getGlobalSettingAsync('enableLDAP'),
+    enableOpenIDConnect: await getGlobalSettingAsync('enableOpenIDConnect'),
+  }
+  if (!mayCreateAccount(origin, settings)) {
+    throw new Meteor.Error(403, 'Account creation is disabled for this login method')
+  }
+  if (origin === 'anonymous') {
     options.profile = {
       name: dockerNames.getRandomName(),
       avatarColor: `#${(`000000${Math.floor(0x1000000 * Math.random()).toString(16)}`).slice(-6)}`,
@@ -35,7 +46,7 @@ Accounts.onCreateUser(async (options, user) => {
     delete localUser.profile.currentLanguageProjectDesc
   }
 
-  if (!localUser.emails && options.emails) {
+  if (origin === 'oidc' && !localUser.emails && options.emails) {
     localUser.emails = options.emails
   }
 
@@ -46,7 +57,7 @@ Accounts.onCreateUser(async (options, user) => {
 
   // Handle user action verification for non-anonymous users
   const enableVerification = await getGlobalSettingAsync('enableUserActionVerification')
-  if (enableVerification && !options.anonymous && localUser.emails && localUser.emails.length > 0) {
+  if (enableVerification && origin !== 'anonymous' && localUser.emails && localUser.emails.length > 0) {
     const { getDefaultVerificationSettingsAsync } = await import('../../utils/server_method_helpers.js')
     const verificationSettings = await getDefaultVerificationSettingsAsync()
     const deadline = new Date()
