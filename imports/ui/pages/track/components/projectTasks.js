@@ -221,7 +221,7 @@ Template.projectTasks.onRendered(() => {
       const ganttTasks = tasks.fetch()?.map((task) => (
         {
           id: task._id,
-          name: $('<span>')?.text(task.name).html(),
+          name: task.name,
           start: dayjs.utc(task.start).format('YYYY-MM-DD'),
           end: dayjs.utc(task.end).format('YYYY-MM-DD'),
           dependencies: task.dependencies,

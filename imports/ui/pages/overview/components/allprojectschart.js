@@ -100,7 +100,7 @@ Template.allprojectschart.onRendered(() => {
   templateInstance.autorun(() => {
     if (templateInstance.subscriptionsReady()) {
       if (templateInstance.projectStats.get()) {
-        import('frappe-charts').then((chartModule) => {
+        import('../../../../utils/frappecharts.js').then((chartModule) => {
           const { Chart } = chartModule
           const stats = templateInstance.projectStats.get()
           if (stats) {
@@ -115,6 +115,7 @@ Template.allprojectschart.onRendered(() => {
                   colors: ['#009688'],
                   lineOptions: {
                     regionFill: 1,
+                    showDots: true,
                   },
                   data: {
                     labels:
@@ -136,7 +137,7 @@ Template.allprojectschart.onRendered(() => {
         })
       }
       if (templateInstance.projectDistribution.get()?.length > 0 && templateInstance.$('.js-pie-chart-container')[0] && templateInstance.$('.js-pie-chart-container').is(':visible')) {
-        import('frappe-charts').then((chartModule) => {
+        import('../../../../utils/frappecharts.js').then((chartModule) => {
           window.requestAnimationFrame(() => {
             const { Chart } = chartModule
             if (templateInstance.piechart) {
@@ -152,7 +153,7 @@ Template.allprojectschart.onRendered(() => {
               height: 230,
               data: {
                 labels: templateInstance.projectDistribution.get()
-                  .map((project) => $('<span>').text(Projects.findOne({ _id: project._id })?.name).html()),
+                  .map((project) => Projects.findOne({ _id: project._id })?.name || ''),
                 datasets: [{
                   values: templateInstance.projectDistribution.get().map((project) => project.count),
                 }],

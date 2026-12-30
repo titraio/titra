@@ -150,7 +150,7 @@ Template.projectchart.onRendered(() => {
     if (templateInstance.subscriptionsReady() && templateInstance.isVisible.get()) {
       const stats = ProjectStats.findOne({ _id: templateInstance.data.projectId })
       if (stats) {
-        import('frappe-charts').then((chartModule) => {
+        import('../../../../utils/frappecharts.js').then((chartModule) => {
           const { Chart } = chartModule
           if (getUserSetting('timeunit') === 'd') {
             stats.beforePreviousMonthHours
@@ -186,6 +186,7 @@ Template.projectchart.onRendered(() => {
                 colors: [Projects.findOne({ _id: templateInstance.data.projectId }).color || '#009688'],
                 lineOptions: {
                   regionFill: 1,
+                  showDots: true,
                 },
                 data: {
                   labels:
@@ -210,7 +211,7 @@ Template.projectchart.onRendered(() => {
   templateInstance.autorun(() => {
     if (templateInstance.subscriptionsReady() && templateInstance.isVisible.get()) {
       if (templateInstance.topTasks.get()?.length > 0) {
-        import('frappe-charts').then((chartModule) => {
+        import('../../../../utils/frappecharts.js').then((chartModule) => {
           window.requestAnimationFrame(() => {
             const { Chart } = chartModule
             if (templateInstance.piechart) {
@@ -222,7 +223,7 @@ Template.projectchart.onRendered(() => {
                 colors: [Projects.findOne({ _id: templateInstance.data.projectId }).color || '#009688', '#66c0b8', '#e4e4e4'],
                 height: 230,
                 data: {
-                  labels: templateInstance.topTasks.get().map((task) => $('<span>').text(task._id).html()),
+                  labels: templateInstance.topTasks.get().map((task) => task._id),
                   datasets: [{
                     values: templateInstance.topTasks.get().map((task) => task.count),
                   }],

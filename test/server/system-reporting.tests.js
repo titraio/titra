@@ -49,6 +49,19 @@ describe('System metadata and reference data (server)', function () {
     assert.ok(holidays.some(x => String(x.date).slice(5, 10) === '10-26'))
   })
 
+  it('calculates lunar-calendar holidays for countries using Chinese New Year', async function () {
+    for (const [country, name] of [['CN', '春节'], ['SG', 'Chinese New Year']]) {
+      await Meteor.users.updateAsync(member, { $set: { 'profile.holidayCountry': country } })
+      const holidays = await call(getHolidays, member)
+      assert.ok(holidays.some(x => x.type === 'public' && String(x.date).slice(5, 10) === '01-01'))
+      const lunar = holidays.find(x => x.type === 'public' && x.name === name)
+      assert.ok(lunar, country)
+      assert.ok(lunar.start instanceof Date && lunar.end instanceof Date)
+      assert.ok(lunar.end > lunar.start)
+      assert.ok(['01', '02'].includes(String(lunar.date).slice(5, 7)))
+    }
+  })
+
   it('lists each visible project’s customer once without private projects owned by others', async function () {
     for (const row of [
       { userId: member, customer: 'Visible A' },
