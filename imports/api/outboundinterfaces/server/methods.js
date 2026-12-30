@@ -83,7 +83,7 @@ const outboundinterfacesupdate = new ValidatedMethod({
     faIcon,
     active,
   }) {
-    await OutboundInterfaces.updateAsync({ _id }, {
+    const affected = await OutboundInterfaces.updateAsync({ _id }, {
       $set: {
         name,
         description,
@@ -92,6 +92,9 @@ const outboundinterfacesupdate = new ValidatedMethod({
         faIcon,
       },
     })
+    if (!affected) {
+      throw new Meteor.Error('notifications.interface_not_found')
+    }
     return 'notifications.success'
   },
 })

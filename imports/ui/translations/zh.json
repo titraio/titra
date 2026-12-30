@@ -438,6 +438,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "此接口已不存在，可能已被删除。您的更改仍保留在表单中。",
     "sanity": "很抱歉, 你不可以分享所有项目，请选择单个项目进行分享",
     "dashboard_creation_failed": "大盘创建失败(错误码: {{error}}).",
     "export_failed": "导出失败(错误码: {{error}})",
@@ -449,6 +450,7 @@
     "project_update_success": "项目已更新",
     "project_create_success": "项目已创建",
     "project_delete_success": "项目已删除",
+    "project_delete_has_time_entries": "此项目包含工时记录，无法删除。请改为归档此项目。",
     "project_archive_success": "项目已归档",
     "project_restore_success": "项目已恢复",
     "settings_saved_success": "设置已保存",

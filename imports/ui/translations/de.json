@@ -445,6 +445,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "Diese Schnittstelle wurde nicht gefunden. Möglicherweise wurde sie inzwischen gelöscht. Ihre Eingaben bleiben im Formular erhalten.",
     "sanity": "Zu Ihrer Sicherheit ist es nicht möglich alle Daten über den gesamten Zeitraum zu teilen. Bitte wählen Sie ein Projekt aus.",
     "dashboard_creation_failed": "Die Erstellung des Dashboards ist fehlgeschlagen.",
     "export_failed": "Der Export ist fehlgeschlagen.",
@@ -456,6 +457,7 @@
     "project_update_success": "Projekt aktualisiert",
     "project_create_success": "Projekt erstellt",
     "project_delete_success": "Projekt gelöscht",
+    "project_delete_has_time_entries": "Dieses Projekt enthält Zeitbuchungen und kann nicht gelöscht werden. Archiviere es stattdessen.",
     "project_archive_success": "Projekt archiviert",
     "project_restore_success": "Projekt wiederhergestellt",
     "settings_saved_success": "Einstellungen gespeichert",

@@ -436,6 +436,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "This interface no longer exists. It may have been deleted. Your changes remain in the form.",
     "sanity": "Sorry, but dashboards are currently limited to sharing one project. Please select a single project to share.",
     "dashboard_creation_failed": "Dashboard creation failed.",
     "export_failed": "Export failed.",
@@ -447,6 +448,7 @@
     "project_update_success": "Project updated",
     "project_create_success": "Project created",
     "project_delete_success": "Project deleted",
+    "project_delete_has_time_entries": "This project has time entries and cannot be deleted. Archive it instead.",
     "project_archive_success": "Project archived",
     "project_restore_success": "Project restored",
     "settings_saved_success": "Settings saved",

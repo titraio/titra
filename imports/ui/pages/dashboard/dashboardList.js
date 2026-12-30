@@ -93,7 +93,7 @@ Template.dashboardList.helpers({
   },
   dashboardTimeperiod(dashboardId) {
     const dashboard = Dashboards.findOne(dashboardId)
-    return periodToString(dashboard.timePeriod)
+    return periodToString(dashboard?.timePeriod)
   },
 
   editDashboardId() {

@@ -120,7 +120,7 @@ Template.dashboardModal.helpers({
 
   showCustomDates() {
     const tpl = Template.instance()
-    return tpl.currentPeriod.get() === 'custom'
+    return (tpl.currentPeriod.get() || tpl.data?.editDashboard?.timePeriod) === 'custom'
   },
 })
 

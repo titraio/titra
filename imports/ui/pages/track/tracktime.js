@@ -372,12 +372,7 @@ Template.tracktime.events({
     if (getUserSetting('rounding') && getUserSetting('rounding') !== 0) {
       const hours = Number.parseFloat(templateInstance.$('#hours').val().replace(',', '.'))
       const rounding = 1 / Number.parseFloat(getUserSetting('rounding'))
-      let result = Math.round(rounding * hours) / rounding
-      if (getUserSetting('timeunit') === 'm') {
-        result %= 60
-      } else if (getUserSetting('timeunit') === 'd') {
-        result %= getUserSetting('hoursToDays')
-      }
+      const result = Math.round(rounding * hours) / rounding
       if (result) {
         templateInstance.$('#hours').val(result)
       }

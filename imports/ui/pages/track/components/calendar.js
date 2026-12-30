@@ -1,7 +1,7 @@
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import { Template } from 'meteor/templating'
-import { Modal } from 'bootstrap'
+import { Modal, Tooltip } from 'bootstrap'
 import { FlowRouter } from 'meteor/ostrio:flow-router-extra'
 import hex2rgba from '../../../../utils/hex2rgba.js'
 import Timecards from '../../../../api/timecards/timecards.js'
@@ -28,18 +28,22 @@ Template.calendar.onRendered(() => {
   const safeReplacer = (transform) => transform.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const templateInstance = Template.instance()
   templateInstance.calendarInitialized = new ReactiveVar(false)
-  templateInstance.autorun(async () => {
-    if (window.BootstrapLoaded.get()) {
+  templateInstance.calendarDestroyed = false
+  templateInstance.autorun(async (computation) => {
+    if (window.BootstrapLoaded.get() && !templateInstance.calendar) {
       const { Calendar } = await import('fullcalendar')
       const interActionPlugin = await import('fullcalendar/interaction')
       const dayGridPlugin = await import('fullcalendar/daygrid')
       const classicThemePlugin = await import('fullcalendar/themes/classic')
+      // Lazy imports can finish after the user has left the month view.
+      if (computation.stopped || computation.invalidated || templateInstance.calendarDestroyed) return
+      const calendarEl = templateInstance.find('#cal')
+      const projectContainer = templateInstance.find('.js-project-container')
+      if (!calendarEl?.isConnected || !projectContainer?.isConnected) return
       const { Draggable } = interActionPlugin
-      const draggable = new Draggable(document.querySelector('.js-project-container'), {
+      templateInstance.draggable = new Draggable(projectContainer, {
         itemSelector: '.drag',
       })
-      const calendarEl = document.getElementById('cal')
-      calendarEl.innerHTML = ''
       templateInstance.calendar = new Calendar(calendarEl, {
         plugins: [classicThemePlugin.default, dayGridPlugin.default, interActionPlugin.default],
         initialView: 'dayGridMonth',
@@ -51,10 +55,13 @@ Template.calendar.onRendered(() => {
         droppable: true,
         aspectRatio: 2,
         height: 'auto',
+        // Keep rows within their day-cell height. Overflow entries remain
+        // accessible in FullCalendar's more popover; expanding every event
+        // inside the responsive grid can trigger ResizeObserver feedback.
+        dayMaxEventRows: true,
+        dayRowClass: 'titra-month-day-row',
         timeZone: 'UTC', // Ensure consistent timezone usage
         firstDay: getUserSetting('startOfWeek'),
-        themeSystem: 'classic',
-        buttonIcons: false,
         events: (fetchInfo, successCallback) => {
           templateInstance.startDate.set(fetchInfo.start)
           templateInstance.endDate.set(fetchInfo.end)
@@ -78,6 +85,7 @@ Template.calendar.onRendered(() => {
               },
             }))
           getHolidays().then((holidays) => {
+            if (templateInstance.calendarDestroyed) return
             holidays.forEach((holiday) => {
               if (holiday.type === 'public') {
                 events.push({
@@ -91,22 +99,26 @@ Template.calendar.onRendered(() => {
             successCallback(events)
           })
         },
-        eventDidMount: (info) => {
-          if (window.innerWidth >= 768) {
-            let title = `${safeReplacer(info.event.title)}: ${info.event.extendedProps.hours} hours`
-            if (info.event.id === '') {
-              title = safeReplacer(info.event.title)
-            }
-            return {
-              domNodes: $(info.el).tooltip({
-                html: true,
-                placement: 'right',
-                trigger: 'hover',
-                title: `<span>${title}</span>`,
-              }),
-            }
-          }
-          return ''
+        eventMouseEnter: (info) => {
+          // Decide at hover time so a calendar opened on a narrow screen
+          // still shows its tooltip after switching to a desktop viewport.
+          if (window.innerWidth < 768) return
+          const title = info.event.id === ''
+            ? safeReplacer(info.event.title)
+            : `${safeReplacer(info.event.title)}: ${info.event.extendedProps.hours} hours`
+          Tooltip.getOrCreateInstance(info.el, {
+            html: true,
+            placement: 'right',
+            customClass: 'titra-calendar-tooltip',
+            trigger: 'manual',
+            title: `<span>${title}</span>`,
+          }).show()
+        },
+        eventMouseLeave: (info) => {
+          Tooltip.getInstance(info.el)?.dispose()
+        },
+        eventWillUnmount: (info) => {
+          Tooltip.getInstance(info.el)?.dispose()
         },
         drop: function dropEvent(dropInfo) {
           templateInstance.tcid.set(undefined)
@@ -170,5 +182,9 @@ Template.calendar.helpers({
 })
 
 Template.calendar.onDestroyed(function calendarDestroyed() {
-  delete this.calendar
+  this.calendarDestroyed = true
+  this.draggable?.destroy()
+  this.calendar?.destroy()
+  this.draggable = undefined
+  this.calendar = undefined
 })

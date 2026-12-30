@@ -56,6 +56,40 @@ describe('Integration configuration and local processing (server)', function () 
     assert.equal(await InboundInterfaces.findOneAsync(_id), undefined)
   })
 
+  it('rejects a stale inbound update after deletion without rejecting an unchanged save', async function () {
+    const input = {
+      name, description: 'Fixture', active: false, processData: 'return []',
+    }
+    await inboundinterfacesinsert._execute(admin, input)
+    const { _id } = await InboundInterfaces.findOneAsync({ name })
+    assert.equal(await inboundinterfacesupdate._execute(admin, { ...input, _id }), 'notifications.success')
+    const other = await InboundInterfaces.insertAsync({ ...input })
+    await inboundinterfacesremove._execute(admin, { _id })
+
+    await assert.rejects(() => inboundinterfacesupdate._execute(admin, {
+      ...input, _id, description: 'Unsaved revision',
+    }), { error: 'notifications.interface_not_found' })
+    assert.equal(await InboundInterfaces.findOneAsync(_id), undefined)
+    assert.equal((await InboundInterfaces.findOneAsync(other)).description, input.description)
+  })
+
+  it('rejects a stale outbound update after deletion without rejecting an unchanged save', async function () {
+    const input = {
+      name, description: 'Fixture', active: false, processData: '', faIcon: 'test',
+    }
+    await outboundinterfacesinsert._execute(admin, input)
+    const { _id } = await OutboundInterfaces.findOneAsync({ name })
+    assert.equal(await outboundinterfacesupdate._execute(admin, { ...input, _id }), 'notifications.success')
+    const other = await OutboundInterfaces.insertAsync({ ...input })
+    await outboundinterfacesremove._execute(admin, { _id })
+
+    await assert.rejects(() => outboundinterfacesupdate._execute(admin, {
+      ...input, _id, description: 'Unsaved revision',
+    }), { error: 'notifications.interface_not_found' })
+    assert.equal(await OutboundInterfaces.findOneAsync(_id), undefined)
+    assert.equal((await OutboundInterfaces.findOneAsync(other)).description, input.description)
+  })
+
   it('returns an incoming integration’s task suggestions', async function () {
     const _id = await InboundInterfaces.insertAsync({
       name, active: true, processData: 'return [{ name: project.name + " review" }]',
@@ -125,7 +159,11 @@ describe('Integration configuration and local processing (server)', function () 
     assert.equal(result.userId, member.userId)
 
     await WebhookVerification.updateAsync(_id, { $set: { processData: 'return null' } })
-    await assert.rejects(() => processWebhookVerification._execute({}, args), /must return an object/)
+    assert.equal(await processWebhookVerification._execute({}, args), null)
+    for (const processData of ['return 42', 'return undefined']) {
+      await WebhookVerification.updateAsync(_id, { $set: { processData } })
+      await assert.rejects(() => processWebhookVerification._execute({}, args), /must return an object/)
+    }
     await WebhookVerification.updateAsync(_id, { $set: { active: false } })
     await assert.rejects(() => processWebhookVerification._execute({}, args), /not found or inactive/)
   })

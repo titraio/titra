@@ -438,6 +438,7 @@
     }
   },
   "notifications": {
+    "interface_not_found": "Cette interface n’existe plus. Elle a peut-être été supprimée. Vos modifications restent dans le formulaire.",
     "sanity": "Désolé, mais pour votre propre sécurité, vous ne pouvez pas partager tous les temps de tous les projets. Merci de sélectionner un seul projet à partager.",
     "dashboard_creation_failed": "Echec de création du tableau de bord (erreur: {{error}}).",
     "export_failed": "Export échoué (erreur: {{error}}).",
@@ -449,6 +450,7 @@
     "project_update_success": "Projet mis à jour",
     "project_create_success": "Projet créé",
     "project_delete_success": "Projet supprimé",
+    "project_delete_has_time_entries": "Ce projet contient des saisies de temps et ne peut pas être supprimé. Archivez-le plutôt.",
     "project_archive_success": "Projet archivé",
     "project_restore_success": "Projet restoré",
     "settings_saved_success": "Réglages sauvegardés",
