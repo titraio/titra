@@ -1,14 +1,20 @@
 const { defineConfig } = require('@meteorjs/rspack')
 const path = require('path')
 
-const configureServerTests = (Meteor, config) => (Meteor.isServer && Meteor.isTest
-  ? require('./test/tooling/rspack.cjs')(config)
-  : config)
+const configureTests = (Meteor, config) => {
+  if (Meteor.isServer && Meteor.isTest && !Meteor.isTestFullApp) {
+    return require('./test/tooling/rspack.cjs')(config)
+  }
+  if (Meteor.isClient && Meteor.isTestFullApp && process.env.TITRA_CLIENT_COVERAGE_RAW) {
+    return require('./test/tooling/client-rspack.cjs')(config)
+  }
+  return config
+}
 
 /**
  * Rspack configuration for Meteor projects.
  */
-module.exports = defineConfig((Meteor) => configureServerTests(Meteor, {
+module.exports = defineConfig((Meteor) => configureTests(Meteor, {
   resolve: {
     // make sure rspack resolves the extensions we use and skip .d.ts
     extensions: ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.json', '.css', '.scss', '.sass'],
