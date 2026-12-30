@@ -198,3 +198,10 @@ jobs:
           draft: false
           prerelease: false
           make_latest: true
+
+  coverage-data:
+    needs: release
+    if: needs.release.result == 'success'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/coverage-data.yml

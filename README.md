@@ -5,7 +5,7 @@ Start a timer for a client call, fill in hours you forgot to track, and have a r
 
 **[▶ Try the demo](https://app.titra.io/try)** (no account needed) · [Install with Docker Compose](https://wiki.titra.io/books/deployment/page/docker-guide) · [REST API reference](https://titraio.github.io/titra/)
 
-[![Latest release](https://img.shields.io/github/v/release/titraio/titra.svg)](https://github.com/titraio/titra/releases) [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-titraio%2Ftitra-blue)](https://hub.docker.com/r/titraio/titra)
+[![Latest release](https://img.shields.io/github/v/release/titraio/titra.svg)](https://github.com/titraio/titra/releases) [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-titraio%2Ftitra-blue)](https://hub.docker.com/r/titraio/titra) [![Server API line coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftitraio%2Ftitra%2Fcoverage-data%2Fserver-api-coverage-badge.json&query=%24.message&label=Server%20API%20coverage&color=brightgreen)](https://github.com/titraio/titra/releases/latest)
 
 ## ⏱️ From timer to project report
 
