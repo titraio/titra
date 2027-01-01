@@ -15,21 +15,6 @@ import Projects from '../../../../api/projects/projects'
 dayjs.extend(utc)
 dayjs.extend(customParseFormat)
 
-function setRecordingIndicator(recording) {
-  if (recording && !document.title.includes('🔴')) {
-    document.title = `${document.title} 🔴`
-  } else if (!recording) {
-    document.title = document.title.replace(' 🔴', '')
-  }
-  if (getGlobalSetting('customLogo')) return
-  for (const link of document.querySelectorAll("link[rel='icon'], link[rel='shortcut icon']")) {
-    const size = link.getAttribute('sizes')
-    const suffix = size === '32x32' ? '-32x32.png' : size === '16x16' ? '-16x16.png' : '.ico'
-    const path = `favicons/favicon${recording ? '-record' : ''}${suffix}`
-    if (!link.href.endsWith(path)) link.href = path
-  }
-}
-
 function displayDuration(timestamp, end) {
   const seconds = Math.max(0, Math.floor(((end || new Date()) - timestamp) / 1000))
   const pad = (value) => String(value).padStart(2, '0')
@@ -51,7 +36,6 @@ Template.timetracker.onCreated(function createTimeTracker() {
       this.intervalHandle = undefined
     }
     const running = Boolean(storedTimer && !storedEnd)
-    setRecordingIndicator(running)
     if (storedTimer) {
       this.display.set(displayDuration(storedTimer, storedEnd))
       if (running) {
