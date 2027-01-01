@@ -53,6 +53,24 @@ describe('Site settings (server)', function () {
     assert.ok((await getGlobalsettingCategories._execute(admin)).some(x => x._id === 'fixture'))
   })
 
+  it('only allows administrators to store valid additional CSP sources and restores the empty default', async function () {
+    const name = 'cspAllowedOrigins'
+    await Globalsettings.upsertAsync({ name }, { $set: { value: '' } })
+    const value = 'script https://analytics.example.test\nimage https://*.analytics.example.test'
+    await assert.rejects(() => updateGlobalSettings._execute(member, [{ name, value }]), {
+      error: 'notifications.auth_error_method',
+    })
+    assert.equal((await Globalsettings.findOneAsync({ name })).value, '')
+    await updateGlobalSettings._execute(admin, [{ name, value }])
+    assert.equal((await Globalsettings.findOneAsync({ name })).value, value)
+    await assert.rejects(() => updateGlobalSettings._execute(admin, [{ name, value: 'script *' }]), {
+      error: 'notifications.invalid_csp_origins',
+    })
+    assert.equal((await Globalsettings.findOneAsync({ name })).value, value)
+    await resetGlobalsetting._execute(admin, { name })
+    assert.equal((await Globalsettings.findOneAsync({ name })).value, '')
+  })
+
   it('stores OIDC fields without adding a secret when none was provided', async function () {
     await ServiceConfiguration.configurations.removeAsync({ service: 'oidc' })
     await updateOidcSettings._execute(admin, { configuration: { clientId: 'fixture-oidc', secret: '' } })

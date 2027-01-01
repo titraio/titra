@@ -125,6 +125,9 @@ defaultSettings.push({
   name: 'XFrameOptionsOrigin', description: 'settings.xframe_options_origin', type: 'text', value: '', category: 'settings.categories.security',
 })
 defaultSettings.push({
+  name: 'cspAllowedOrigins', description: 'settings.csp_allowed_origins', type: 'textarea', value: '', category: 'settings.categories.security',
+})
+defaultSettings.push({
   name: 'projectSearchNumResults', description: 'settings.project_search_num_results', type: 'number', value: 5, category: 'settings.categories.time_tracking',
 })
 defaultSettings.push({

@@ -1,7 +1,7 @@
 import './globalsettingscomponent.html'
 import { Globalsettings } from '../../../../api/globalsettings/globalsettings.js'
 import { t } from '../../../../utils/i18n.js'
-import { showToast } from '../../../../utils/frontend_helpers.js'
+import { showErrorToast, showToast } from '../../../../utils/frontend_helpers.js'
 
 Template.globalsettingscomponent.onCreated(function globalsettingscomponentCreated() {
   this.globalsettingCategories = new ReactiveVar()
@@ -82,8 +82,12 @@ Template.globalsettingscomponent.events({
     }
     Meteor.call('updateGlobalSettings', settingsArray, (error) => {
       if (error) {
-        showToast(error.reason)
-        console.error(error)
+        if (error.error === 'notifications.invalid_csp_origins') {
+          showErrorToast(t('notifications.invalid_csp_origins'))
+        } else {
+          showToast(error.reason)
+          console.error(error)
+        }
       } else {
         showToast(t('notifications.settings_saved_success'))
       }
