@@ -6,6 +6,7 @@ import '../../ui/pages/register.js'
 import '../../ui/pages/changePassword.js'
 import '../../ui/pages/404.html'
 import { getGlobalSetting } from '../../utils/frontend_helpers.js'
+import { setTimerAwareTitle } from '../../utils/timerindicator.js'
 
 if (!Meteor.settings.public.sandstorm) {
   FlowRouter.triggers.enter([(context, redirect) => {
@@ -26,7 +27,7 @@ FlowRouter.route('/', {
     return import('../../ui/pages/overview/projectlist.js')
   },
   action() {
-    document.title = 'titra - overview'
+    setTimerAwareTitle('titra - overview')
     this.render('appLayout', 'projectlist')
   },
   name: 'projectlist',
@@ -36,7 +37,7 @@ FlowRouter.route('/tracktime/:projectId?', {
     return import('../../ui/pages/track/tracktime.js')
   },
   action() {
-    document.title = 'titra - track time'
+    setTimerAwareTitle('titra - track time')
     this.render('appLayout', 'tracktimemain')
   },
   name: 'tracktime',
@@ -46,7 +47,7 @@ FlowRouter.route('/tracktime', {
     return import('../../ui/pages/track/tracktime.js')
   },
   action() {
-    document.title = 'titra - track time'
+    setTimerAwareTitle('titra - track time')
     this.render('appLayout', 'tracktimemain')
   },
   name: 'tracktimewithoutparam',
@@ -56,7 +57,7 @@ FlowRouter.route('/edit/timecard/:tcid', {
     return import('../../ui/pages/track/tracktime.js')
   },
   action() {
-    document.title = 'titra - edit time'
+    setTimerAwareTitle('titra - edit time')
     this.render('appLayout', 'tracktime')
   },
   name: 'edittime',
@@ -66,7 +67,7 @@ FlowRouter.route('/list/projects', {
     return import('../../ui/pages/overview/projectlist.js')
   },
   action() {
-    document.title = 'titra - overview'
+    setTimerAwareTitle('titra - overview')
     this.render('appLayout', 'projectlist')
   },
   name: 'projectlist',
@@ -76,7 +77,7 @@ FlowRouter.route('/edit/project/:id', {
     return import('../../ui/pages/overview/editproject/editproject.js')
   },
   action() {
-    document.title = 'titra - edit project'
+    setTimerAwareTitle('titra - edit project')
     this.render('appLayout', 'editproject')
   },
   name: 'editproject',
@@ -86,7 +87,7 @@ FlowRouter.route('/create/project/', {
     return import('../../ui/pages/overview/editproject/editproject.js')
   },
   action() {
-    document.title = 'titra - create project'
+    setTimerAwareTitle('titra - create project')
     this.render('appLayout', 'editproject')
   },
   name: 'createProject',
@@ -96,7 +97,7 @@ FlowRouter.route('/list/timecards/:projectId', {
     return [import('../../ui/pages/details/details.js'), import('../../ui/pages/track/tracktime.js')]
   },
   action() {
-    document.title = 'titra - details'
+    setTimerAwareTitle('titra - details')
     this.render('appLayout', 'timecardlist')
   },
   name: 'timecards',
@@ -107,7 +108,7 @@ FlowRouter.route('/settings', {
     return import('../../ui/pages/settings.js')
   },
   action() {
-    document.title = 'titra - settings'
+    setTimerAwareTitle('titra - settings')
     this.render('appLayout', 'settings')
   },
   name: 'settings',
@@ -117,7 +118,7 @@ FlowRouter.route('/profile', {
     return import('../../ui/pages/profile.js')
   },
   action() {
-    document.title = 'titra - profile'
+    setTimerAwareTitle('titra - profile')
     this.render('appLayout', 'profile')
   },
   name: 'profile',
@@ -127,7 +128,7 @@ FlowRouter.route('/about', {
     return import('../../ui/pages/about.js')
   },
   action() {
-    document.title = 'titra - about'
+    setTimerAwareTitle('titra - about')
     this.render('appLayout', 'about')
   },
   name: 'about',
@@ -137,7 +138,7 @@ FlowRouter.route('/admin', {
     return import('../../ui/pages/administration/administration.js')
   },
   action() {
-    document.title = 'titra - administration'
+    setTimerAwareTitle('titra - administration')
     this.render('appLayout', 'administration')
   },
   name: 'administration',
@@ -147,7 +148,7 @@ FlowRouter.route('/dashboard/:_id', {
     return import('../../ui/pages/details/dashboard.js')
   },
   action() {
-    document.title = 'titra - dashboard'
+    setTimerAwareTitle('titra - dashboard')
     this.render('appLayout', 'dashboard')
   },
   name: 'dashboard',

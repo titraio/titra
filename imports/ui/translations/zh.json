@@ -73,6 +73,12 @@
     "timeUnit_message": "定义任务的时间单位"
   },
   "tracktime": {
+    "timer_auto_stopped": "计时器已自动停止。请恢复记录的时间以便核对。",
+    "timer_recover": "恢复计时器",
+    "timer_stop": "停止计时器",
+    "timer_unavailable": "无法访问计时器。请刷新后重试。",
+    "timer_reminder_subject": "你的 titra 计时器仍在运行",
+    "timer_reminder_body": "你的计时器已运行至少 {hours} 小时。请访问 {url} 查看。",
     "no_time": "尚无工时记录",
     "task_placeholder": "输入或者查询任务 ...",
     "working_time": "工作时间 ",
@@ -174,6 +180,9 @@
     "gitlab_help": "您可以使用 GitLab Issues API 中提供的所有查询参数"
   },
   "settings": {
+    "timer_reminder_hours": "计时器：电子邮件提醒时间（小时，0 = 关闭）",
+    "timer_auto_stop_hours": "计时器：自动停止时间（小时，0 = 关闭）",
+    "timer_hours_invalid": "请输入 0 到 8760 之间的整数小时（0 表示关闭）。",
     "user_profile": "用户概要",
     "language": "语言",
     "de": "德语",

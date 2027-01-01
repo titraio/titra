@@ -81,12 +81,13 @@ async function checkTimeEntryRule({
  * @param {string} [args.userId] - The ID of the user for the timecard.
  * @param {number} taskRate - The rate of the task for the time card.
  * @param {Object} [args.customfields] - The custom fields for the timecard.
+ * @param {string} [timecardId] - Reserved ID for an idempotent automatic timer booking (server only).
  * @throws {Meteor.Error} If user is not authenticated.
  * @returns {String} 'notifications.success' if successful
  * @throws {Meteor.Error} If time entry rule fails.
  * @throws {Meteor.Error} If time entry rule throws an error.
  */
-async function insertTimeCard(projectId, task, date, hours, userId, taskRate, customfields) {
+async function insertTimeCard(projectId, task, date, hours, userId, taskRate, customfields, timecardId) {
   const safeCustomfields = sanitizeObject(customfields, timeEntryForbiddenCustomfieldKeys)
   const newTimeCard = {
     ...safeCustomfields,
@@ -99,6 +100,8 @@ async function insertTimeCard(projectId, task, date, hours, userId, taskRate, cu
   if (taskRate) {
     newTimeCard.taskRate = taskRate
   }
+  // Auto-stops reserve a durable ID before saving. Only the winning insert updates task history.
+  const savedId = timecardId ? await Timecards.insertAsync({ ...newTimeCard, _id: timecardId }) : undefined
   if (!await Tasks.findOneAsync({ $or: [{ userId }, { projectId }], name: await emojify(task) })) {
     await Tasks.insertAsync({
       ...safeCustomfields, userId, lastUsed: new Date(), name: await emojify(task),
@@ -109,7 +112,7 @@ async function insertTimeCard(projectId, task, date, hours, userId, taskRate, cu
       { $set: { ...safeCustomfields, lastUsed: new Date() } },
     )
   }
-  return Timecards.insertAsync(newTimeCard)
+  return savedId || Timecards.insertAsync(newTimeCard)
 }
 /**
  * Updates an existing timecard in the Timecards collection.
@@ -1115,6 +1118,7 @@ const bulkInsertTimecards = new ValidatedMethod({
   },
 })
 export {
+  checkTimeEntryRule,
   insertTimeCard,
   insertTimeCardMethod,
   upsertTimecard,

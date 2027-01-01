@@ -73,6 +73,12 @@
     "timeUnit_message": "Definition of the time unit for your tasks"
   },
   "tracktime": {
+    "timer_auto_stopped": "Timer stopped automatically. Recover the tracked time to review it.",
+    "timer_recover": "Recover timer",
+    "timer_stop": "Stop timer",
+    "timer_unavailable": "Timer could not be accessed. Refresh and try again.",
+    "timer_reminder_subject": "Your titra timer is still running",
+    "timer_reminder_body": "Your timer has been running for at least {hours} hours. Check it at {url}.",
     "no_time": "No time tracked yet.",
     "task_placeholder": "Enter or search for task",
     "working_time": "Working time ",
@@ -173,6 +179,9 @@
     }
   },
   "settings": {
+    "timer_reminder_hours": "Timer: email reminder after (hours, 0 = off)",
+    "timer_auto_stop_hours": "Timer: automatically stop after (hours, 0 = off)",
+    "timer_hours_invalid": "Use whole hours between 0 and 8760 (0 disables the setting).",
     "user_profile": "User profile",
     "userInterface_settings": "User interface settings",
     "language": "Language",

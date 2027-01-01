@@ -80,6 +80,12 @@ defaultSettings.push({
   category: 'settings.categories.time_tracking',
 })
 defaultSettings.push({
+  name: 'timerReminderHours', description: 'settings.timer_reminder_hours', type: 'number', value: 0, category: 'settings.categories.time_tracking',
+})
+defaultSettings.push({
+  name: 'timerAutoStopHours', description: 'settings.timer_auto_stop_hours', type: 'number', value: 0, category: 'settings.categories.time_tracking',
+})
+defaultSettings.push({
   name: 'useStartTime', description: 'settings.use_start_time', type: 'checkbox', value: false, category: 'settings.categories.time_tracking',
 })
 defaultSettings.push({

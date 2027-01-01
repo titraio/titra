@@ -2,6 +2,7 @@ import { Template } from 'meteor/templating'
 import isDarkMode from 'is-dark'
 import hotkeys from 'hotkeys-js'
 import { $ } from 'meteor/jquery'
+import { syncTimerIndicator } from '../../utils/timerindicator.js'
 import Projects from '../../api/projects/projects.js'
 import {
   timeInUserUnit,
@@ -102,14 +103,7 @@ Meteor.startup(() => {
       })
     }
   })
-  Tracker.autorun(() => {
-    if (getGlobalSetting('customLogo')) {
-      const links = document.querySelectorAll("link[rel*='icon']")
-      for (const link of links) {
-        link.href = getGlobalSetting('customLogo')
-      }
-    }
-  })
+  Tracker.autorun(syncTimerIndicator)
   hotkeys('command+s,d,w,m', (event, handler) => {
     event.preventDefault()
     const mouseEvent = new MouseEvent('click', {

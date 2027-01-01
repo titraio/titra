@@ -6,6 +6,8 @@ import { defaultSettings, Globalsettings } from '../../api/globalsettings/global
 import { getGlobalSettingAsync } from '../../utils/server_method_helpers.js'
 import { asEnabled } from '../../utils/registrationPolicy.server.js'
 
+import { startTimerPolicyMonitor } from '../../api/users/server/timerPolicy.js'
+
 Meteor.startup(async () => {
   AccountsAnonymous.init()
   for await (const setting of defaultSettings) {
@@ -48,6 +50,8 @@ Meteor.startup(async () => {
     // eslint-disable-next-line no-console
     console.log(`titra started on port ${process.env.PORT}`)
   }
+
+  startTimerPolicyMonitor()
 
   // Rate limiting all methods and subscriptions, defaulting to 100 calls per second
   for (const subscription in Meteor.server.publish_handlers) {
