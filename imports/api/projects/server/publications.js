@@ -124,7 +124,12 @@ Meteor.publish('projectStats', async function projectStats(projectId) {
  * @param {String} _id - The project ID to filter projects by.
  * @returns {String} - The name of the project that matches the projectId.
  */
-Meteor.publish('publicProjectName', (_id) => {
+Meteor.publish('publicProjectName', async function (_id) {
   check(_id, String)
-  return Projects.find({ _id }, { name: 1 })
+  await checkAuthentication(this)
+  const ownBooking = await Timecards.findOneAsync({ projectId: _id, userId: this.userId }, { fields: { _id: 1 } })
+  return Projects.find({
+    _id,
+    ...(ownBooking ? {} : { $or: [{ userId: this.userId }, { public: true }, { team: this.userId }, { admins: this.userId }] }),
+  }, { fields: { name: 1 } })
 })

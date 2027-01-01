@@ -36,8 +36,9 @@ async function assertCanModifyDashboard (userId, dashboardId) {
 
   const isOwner = project.userId === userId;
   const isTeamMember = Array.isArray(project.team) && project.team.includes(userId);
+  const isProjectAdmin = Array.isArray(project.admins) && project.admins.includes(userId);
 
-  if (!isOwner && !isTeamMember) {
+  if (!isOwner && !isTeamMember && !isProjectAdmin) {
     throw new Meteor.Error(
       'not-authorized',
       'You do not have permission to modify this dashboard'

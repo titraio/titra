@@ -174,9 +174,12 @@ Meteor.publish('singleTimecard', async function singleTimecard(_id) {
   check(_id, String)
   await checkAuthentication(this)
   const timecard = await Timecards.findOneAsync({ _id })
-  const project = await Projects.findOneAsync({ _id: timecard.projectId })
-  if (!this.userId || (!await Timecards.findOneAsync({ userId: this.userId }) && !project.public)) {
-    return this.ready()
-  }
-  return Timecards.find({ _id })
+  if (!timecard) return this.ready()
+  if (timecard.userId === this.userId) return Timecards.find({ _id, userId: this.userId })
+  const project = await Projects.findOneAsync({
+    _id: timecard.projectId,
+    $or: [{ userId: this.userId }, { public: true }, { team: this.userId }, { admins: this.userId }],
+  }, { fields: { _id: 1 } })
+  if (!project) return this.ready()
+  return Timecards.find({ _id, projectId: project._id })
 })

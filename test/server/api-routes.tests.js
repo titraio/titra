@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { Meteor } from 'meteor/meteor'
 import { Random } from 'meteor/random'
 import Projects from '../../imports/api/projects/projects.js'
@@ -16,14 +17,14 @@ describe('Project and time entry HTTP API (server)', function () {
   let ownProject
   let otherProject
 
-  async function request(path, { auth = token, body } = {}) {
-    const headers = {}
+  async function request(path, { auth = token, body, rawBody, extraHeaders = {} } = {}) {
+    const headers = { ...extraHeaders }
     if (auth) headers.authorization = `Bearer ${auth}`
-    if (body !== undefined) headers['content-type'] = 'application/json'
+    if (body !== undefined || rawBody !== undefined) headers['content-type'] = 'application/json'
     const response = await fetch(new URL(path, base), {
-      method: body === undefined ? 'GET' : 'POST',
+      method: body === undefined && rawBody === undefined ? 'GET' : 'POST',
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
       redirect: 'error',
       signal: AbortSignal.timeout(3000),
     })
@@ -181,25 +182,31 @@ describe('Project and time entry HTTP API (server)', function () {
     assert.equal((await request(`/project/timeentries/${otherProject}`)).status, 403)
   })
 
-  it('ignores a verification webhook when disabled and applies configured actions when active', async function () {
+  it('requires configured webhook authentication and handles a valid bearer delivery', async function () {
     const webhook = '/user/action-verification/webhook/'
-    assert.equal((await request(webhook, { body: {} })).status, 404)
+    const oldToken = process.env.TITRA_WEBHOOK_TOKEN
+    const oldStripe = process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET
+    const fixtureToken = 'fixture-token-0123456789-abcdefghijk'
+    delete process.env.TITRA_WEBHOOK_TOKEN
+    delete process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET
+    assert.equal((await request(webhook, { auth: null, body: {} })).status, 404)
     const settingId = await Globalsettings.insertAsync({ name: 'enableUserActionVerification', value: true })
     let interfaceId
     try {
-      assert.equal((await request(webhook, { body: {} })).status, 404)
+      assert.equal((await request(webhook, { auth: null, body: {} })).status, 404)
       interfaceId = await WebhookVerification.insertAsync({
         active: true,
         allowedDomains: 'example.invalid',
         verificationPeriod: 2,
         processData: 'return { action: this.webhookData.action, userId: this.webhookData.userId }',
       })
-      assert.equal((await request(webhook, { body: {} })).status, 403)
-      await WebhookVerification.updateAsync(interfaceId, { $set: { allowedDomains: '127.0.0.1' } })
-      const call = action => request(webhook, { body: { userId, action } })
+      assert.equal((await request(webhook, { auth: null, body: {} })).status, 503)
+      process.env.TITRA_WEBHOOK_TOKEN = fixtureToken
+      const call = (action, id = userId) => request(webhook, { auth: fixtureToken, body: { userId: id, action } })
       assert.equal((await call('')).status, 200)
       assert.equal((await call('complete')).status, 404)
       await Meteor.users.updateAsync(userId, { $set: { actionVerification: { required: true } } })
+      assert.equal((await request(webhook, { auth: null, body: {} })).status, 401)
       assert.equal((await call('complete')).status, 200)
       const completed = (await Meteor.users.findOneAsync(userId)).actionVerification
       assert.equal(completed.completed, true)
@@ -210,7 +217,49 @@ describe('Project and time entry HTTP API (server)', function () {
       assert.equal(revoked.completedAt, undefined)
       assert.ok(revoked.deadline > completed.completedAt)
       assert.equal((await call('not-a-configured-action')).status, 400)
+      // An independently configured verification uses a separate interface; preserve its state.
+      await Meteor.users.updateAsync(otherId, { $set: { actionVerification: { required: true, webhookInterfaceId: Random.id(), completed: false } } })
+      assert.equal((await call('complete', otherId)).status, 404)
+      assert.equal((await Meteor.users.findOneAsync(otherId)).actionVerification.completed, false)
+      assert.equal((await request(webhook, { auth: fixtureToken })).status, 405)
     } finally {
+      if (oldToken === undefined) delete process.env.TITRA_WEBHOOK_TOKEN
+      else process.env.TITRA_WEBHOOK_TOKEN = oldToken
+      if (oldStripe === undefined) delete process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET
+      else process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET = oldStripe
+      if (interfaceId) await WebhookVerification.removeAsync(interfaceId)
+      await Globalsettings.removeAsync(settingId)
+    }
+  })
+
+  it('processes a normal Stripe-signed delivery over its exact UTF-8 bytes', async function () {
+    const webhook = '/user/action-verification/webhook/'
+    const oldToken = process.env.TITRA_WEBHOOK_TOKEN
+    const oldStripe = process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET
+    const secret = 'whsec_syntheticfixtureforlocaltesting'
+    delete process.env.TITRA_WEBHOOK_TOKEN
+    process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET = secret
+    const settingId = await Globalsettings.insertAsync({ name: 'enableUserActionVerification', value: true })
+    let interfaceId
+    try {
+      interfaceId = await WebhookVerification.insertAsync({
+        active: true,
+        allowedDomains: '',
+        processData: 'return { action: this.webhookData.action, userId: this.webhookData.userId }',
+      })
+      await Meteor.users.updateAsync(userId, { $set: { actionVerification: { required: true, webhookInterfaceId: interfaceId } } })
+      // Whitespace and multibyte characters are preserved in both the sent and signed body.
+      const rawBody = JSON.stringify({ userId, action: 'complete', description: 'Überprüfung' }, null, 2) + '\n'
+      const timestamp = Math.floor(Date.now() / 1000)
+      const signature = createHmac('sha256', secret).update(`${timestamp}.`, 'utf8').update(rawBody, 'utf8').digest('hex')
+      const result = await request(webhook, { auth: null, rawBody, extraHeaders: { 'stripe-signature': `t=${timestamp},v1=${signature}` } })
+      assert.equal(result.status, 200)
+      assert.equal((await Meteor.users.findOneAsync(userId)).actionVerification.completed, true)
+    } finally {
+      if (oldToken === undefined) delete process.env.TITRA_WEBHOOK_TOKEN
+      else process.env.TITRA_WEBHOOK_TOKEN = oldToken
+      if (oldStripe === undefined) delete process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET
+      else process.env.TITRA_WEBHOOK_STRIPE_SIGNING_SECRET = oldStripe
       if (interfaceId) await WebhookVerification.removeAsync(interfaceId)
       await Globalsettings.removeAsync(settingId)
     }

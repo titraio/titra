@@ -10,7 +10,7 @@ import Timecards from '../../imports/api/timecards/timecards.js'
 import {
   deleteTimeCardsForWeek, getDailyTimecards, getTotalHoursForPeriod, getWorkingHoursForPeriod,
   insertTimeCardMethod, sendToSiwapp, setTimeEntriesState, updateTimeCard, upsertWeek,
-  userTimeCardsForPeriodByProjectByTaskMethod,
+  userTimeCardsForPeriodByProjectByTaskMethod, timecardMutationScope,
 } from '../../imports/api/timecards/server/methods.js'
 
 describe('Time entry reporting and export (server)', function () {
@@ -171,7 +171,8 @@ describe('Time entry reporting and export (server)', function () {
     const chosen = await Timecards.insertAsync(card())
     const differentTask = await Timecards.insertAsync(card({ task: 'Build' }))
     const outside = await Timecards.insertAsync(card({ date: new Date(+endDate + 1) }))
-    for (const state of ['exported', 'billed', 'new']) {
+    const colleagueEntry = await Timecards.insertAsync(card({ userId: colleagueId }))
+    for (const state of ['exported', 'billed', 'new', 'notBillable']) {
       await call(setTimeEntriesState, { timeEntries: [chosen], state })
       assert.equal((await Timecards.findOneAsync(chosen)).state, state)
     }
@@ -179,6 +180,29 @@ describe('Time entry reporting and export (server)', function () {
     assert.equal(await Timecards.findOneAsync(chosen), undefined)
     assert.ok(await Timecards.findOneAsync(differentTask))
     assert.ok(await Timecards.findOneAsync(outside))
+    assert.ok(await Timecards.findOneAsync(colleagueEntry))
+  })
+
+  it('allows ordinary report export to mark own rows and a project administrator to mark team rows', async function () {
+    await Projects.updateAsync(projectId, { $set: { team: [colleagueId] } })
+    const own = await Timecards.insertAsync(card())
+    const colleagueEntry = await Timecards.insertAsync(card({ userId: colleagueId }))
+    // An ordinary team member can export a report containing both visible rows;
+    // only their own row changes status, without altering the exported report.
+    await asUser(colleagueId, () => setTimeEntriesState._execute({ userId: colleagueId },
+      { timeEntries: [own, colleagueEntry], state: 'exported' }))
+    assert.equal((await Timecards.findOneAsync(own)).state, undefined)
+    assert.equal((await Timecards.findOneAsync(colleagueEntry)).state, 'exported')
+    await call(setTimeEntriesState, { timeEntries: [own, colleagueEntry], state: 'billed' })
+    assert.equal((await Timecards.findOneAsync(own)).state, 'billed')
+    assert.equal((await Timecards.findOneAsync(colleagueEntry)).state, 'billed')
+  })
+
+  it('builds the status mutation scope from ownership and the administered projects only', function () {
+    assert.deepEqual(timecardMutationScope('caller', ['managed']),
+      { $or: [{ userId: 'caller' }, { projectId: { $in: ['managed'] } }] })
+    assert.deepEqual(timecardMutationScope('caller', []),
+      { $or: [{ userId: 'caller' }, { projectId: { $in: [] } }] })
   })
 
   it('bills only after a successful invoice response from a local Siwapp fixture', async function () {
@@ -202,6 +226,8 @@ describe('Time entry reporting and export (server)', function () {
       await Meteor.users.updateAsync(userId, { $set: { 'profile.siwappurl': url, 'profile.siwapptoken': 'fixture-only' } })
       const first = await Timecards.insertAsync(card({ hours: 2 }))
       await Timecards.insertAsync(card({ hours: 1.5 }))
+      const billed = await Timecards.insertAsync(card({ hours: 8, state: 'billed' }))
+      const nonBillable = await Timecards.insertAsync(card({ hours: 9, state: 'notBillable' }))
       const args = { projectId, timePeriod: 'custom', userId, customer: 'all', dates: { startDate, endDate } }
       await call(sendToSiwapp, args)
       assert.equal((await Timecards.findOneAsync(first)).state, undefined)
@@ -214,6 +240,8 @@ describe('Time entry reporting and export (server)', function () {
       assert.equal(payload.body.data.attributes.draft, true)
       assert.equal(Number(payload.body.data.relationships.items.data[0].attributes.quantity), 3.5)
       assert.equal((await Timecards.findOneAsync(first)).state, 'billed')
+      assert.equal((await Timecards.findOneAsync(billed)).state, 'billed')
+      assert.equal((await Timecards.findOneAsync(nonBillable)).state, 'notBillable')
     } finally {
       await new Promise(resolve => server.close(resolve))
     }
